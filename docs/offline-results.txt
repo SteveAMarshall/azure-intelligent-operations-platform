@@ -1,0 +1,7 @@
+PASS repair (exit 0, updates 1)
+PASS repeat (exit 0, updates 0)
+PASS conflict (exit 1, updates 0)
+PASS missing-nsg (exit 1, updates 0)
+PASS read-error (exit 1, updates 0)
+PASS write-error (exit 1, updates 1)
+PASS mismatch (exit 1, updates 1)

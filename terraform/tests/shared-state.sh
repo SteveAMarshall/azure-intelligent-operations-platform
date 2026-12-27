@@ -72,4 +72,26 @@ cp *.sh backend.tf.example lab/terraform/
 network='' present=false bash lab/terraform/start-sandbox.sh
 grep -q '^apply ' lab/bootstrap/calls
 grep -q '^plan .*lab.tfplan' lab/terraform/calls
+# Reproduce the first plan with a serialized empty state after initialization.
+cp sample populated
+echo '{"version":4,"lineage":"test","resources":[],"outputs":{}}' > sample
+: > calls
+network='' bash plan.sh
+grep -q '^plan .*lab.tfplan' calls
+reject_plan() {
+  : > calls
+  if bash plan.sh >/dev/null 2>&1; then echo "Unexpected plan success"; exit 1; fi
+  if grep -q '^plan ' calls; then exit 1; fi
+}
+reject_plan
+present=false reject_plan
+echo '{}' > sample
+network='' reject_plan
+echo 'invalid' > sample
+network='' reject_plan
+mv populated sample
+network='' reject_plan
+sed 's/demo-playground-sandbox/other-playground-sandbox/g' sample > other
+mv other sample
+reject_plan
 echo 'Shared backend shell tests passed.'

@@ -56,6 +56,30 @@ The script checks the source and destination, creates a private backup under you
 
 ## Recovery
 
+### Storage succeeded but the initial network plan stopped
+
+If the log shows two storage additions, successful AzureRM initialization and then `STOP: Missing state or network`, keep the worktree and bootstrap state. The old check could mistake a serialized empty Terraform state for an existing deployment. Blob size alone cannot establish what is deployed.
+
+From the initialized network folder, confirm the original sandbox and check for existing lab resources. For a detached worktree with a clean Git status, fetch the reviewed lab branch and fast-forward only. Stop on errors or unexpected changes.
+
+~~~bash
+git status
+az group list --query '[].name' -o table
+az resource list --query "[?ends_with(name, '-dev-eus-002')].name" -o table
+~~~
+
+Only for the same new sandbox with no network 002 resources, resume at planning.
+
+~~~bash
+git fetch origin lab/terraform-network &&
+git merge --ff-only FETCH_HEAD &&
+bash plan.sh
+~~~
+
+The helper checks the cached backend and, for a nonzero blob without a VNet, requires a readable empty Terraform state with no resources or outputs. It does not print state contents. If verification fails, preserve the state and investigate. Never delete a blob to make the check pass. Review the saved plan for **23 to add, 0 to change, 0 to destroy** before following [step 6](new-environment.md#6-create-the-network).
+
+### Other recovery cases
+
 - After storage creation, if initialization failed, inspect the account, container and blob first. For an empty destination without network 002, use `bash shared-state.sh fresh ACCOUNT` then `bash plan.sh`. For an initialized checkout before the network apply, retry `bash plan.sh`. Never apply an old plan after a failure.
 - For access errors check the account and group. The identity needs storage management permissions for bootstrap and blob data access for state, typically Storage Blob Data Contributor. Stop if the sandbox restricts these. Do not switch to account keys.
 - For a busy lease, wait for the other writer. For partial deployments, mismatched IDs, missing state or a different cached backend, inspect the original directory and Azure blob versions before any further writes. Do not overwrite, force unlock or initialize a second empty deployment.

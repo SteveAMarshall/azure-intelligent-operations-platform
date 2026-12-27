@@ -80,8 +80,16 @@ case "$mode" in
     cp terraform.tfstate "$backup"
     echo "Private backup: $backup. Save it securely before approving the copy." ;;
   connect|verify)
-    if [[ $mode == verify && -z $vnet && ${size:-0} == 0 && ${ALLOW_INITIAL_PLAN:-} == yes ]]; then
+    if [[ $mode == verify && -z $vnet && ${ALLOW_INITIAL_PLAN:-} == yes ]]; then
       [[ -s $metadata && -f backend.tf ]] || fail "Initialize first."
+      # Initialization can serialize an empty state document into a nonempty blob.
+      if [[ ${size:-0} != 0 ]]; then
+        terraform state pull | jq -se '
+          length == 1 and (.[0] |
+            .version == 4 and (.lineage | type == "string" and length > 0) and
+            .resources == [] and .outputs == {})
+        ' >/dev/null || fail "No VNet, but state is populated or unreadable. Inspect before planning."
+      fi
       echo "Empty remote backend and no network. Review the initial plan."
       exit 0
     fi

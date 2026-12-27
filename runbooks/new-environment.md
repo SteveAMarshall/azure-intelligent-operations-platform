@@ -1,0 +1,194 @@
+# Build your first Azure network with Terraform
+
+**Start here if you have never used Azure, Git or a terminal.** You need a browser, an internet connection and a Pluralsight account with Azure Cloud Sandbox access. Use the temporary training account throughout. No laptop installation, personal Azure subscription, GitHub login or credit card is required.
+
+You will create an empty network in East US, check what Azure built and learn how to remove it. No server, database or Kubernetes cluster will be deployed. You can stop after previewing the plan without creating anything.
+
+## Choose the right starting point
+
+| Your situation | Start here |
+| --- | --- |
+| First visit or your previous sandbox expired | [1. Start a sandbox](#1-start-a-sandbox) |
+| Azure portal already open for a fresh sandbox | [2. Open Bash](#2-open-bash) |
+| You already built network 002 in this session | Keep the original terminal and directory. [7. Verify the result](#7-verify-the-result) |
+| You lost the terminal, or network 002 exists without its state file | [Recovery](#recovery) |
+| You have an employer or personal subscription | Stop. See [Working outside the training sandbox](../standards/operations.md#working-outside-the-training-sandbox). |
+
+**Two clocks matter.** Pluralsight normally deletes the sandbox after four hours. The timer in your account is authoritative. Azure Cloud Shell can lose its temporary files sooner if it restarts or disconnects. Closing the terminal does not delete the network. Keep the same shell open through cleanup. If time is short, finish at the plan review.
+
+## 1. Start a sandbox
+
+1. Sign in to [Pluralsight](https://app.pluralsight.com/). Open **Hands-on**, then **Hands-On Playground**. In **Cloud Sandboxes**, choose **Get Started** if shown.
+2. On the **Azure Sandbox** card, choose **Open Sandbox**, then **Start Sandbox**. Wait for the sign-in details. Leave the timer tab open.
+3. Open the supplied Azure link in a private browser window. Use **Use another account** if prompted. Copy the temporary username and password from Pluralsight into Microsoft’s sign-in form. Keep them out of chat, screenshots and GitHub.
+4. In Azure, search for **Resource groups** in the top bar. Open the assigned group ending in `-playground-sandbox`. A resource group is the container for the lab. Note its name and subscription for comparison. Leave the group in place.
+
+If your plan has no Azure sandbox, ask the plan administrator about access. Do not start a paid trial to follow these instructions.
+
+## 2. Open Bash
+
+Click the **Cloud Shell** terminal icon (`>_`) in the Azure portal’s top bar. Choose **Bash**. If asked about storage, select **No storage account required**, choose **P6-Real Hands-On Labs** and click **Apply**. This button starts the terminal. A later Terraform command creates the network.
+
+Wait for a prompt ending in `$`. If it starts with `PS`, switch to Bash using the shell selector. Copy one code block at a time using GitHub’s copy button. Paste into the terminal, press Enter and wait for the prompt to return. Do not type the prompt itself. Stop on an error.
+
+~~~bash
+echo "$BASH_VERSION"
+git --version
+az version
+terraform version
+az account show --query '{Subscription:name,State:state}' -o table
+az group list --query '[].{Group:name,Location:location}' -o table
+~~~
+
+**Check:** Bash prints a version. Git downloads the code, Azure CLI (`az`) talks to Azure, and Terraform builds the network. Use Terraform 1.7 or later in the 1.x series. The subscription must be **P6-Real Hands-On Labs**, state **Enabled**, with exactly one matching playground group. Compare it to the portal. If anything differs, stop and see [Recovery](#recovery).
+
+## 3. Select the target
+
+This block reads the current subscription and group. It saves the selection in this Bash session so each Terraform command uses the same target. No IDs need to be typed. The checks prevent an old selection from carrying over if discovery fails.
+
+~~~bash
+select_training_group() {
+  unset ARM_SUBSCRIPTION_ID TF_VAR_resource_group_name
+  local subscription group
+  [[ "$(az account show --query name -o tsv)" == "P6-Real Hands-On Labs" ]] || return 1
+  subscription=$(az account show --query id -o tsv) || return 1
+  [[ -n "$subscription" ]] || return 1
+  group=$(az group list --subscription "$subscription" --query "[?ends_with(name, '-playground-sandbox')].name" -o tsv) || return 1
+  [[ "$group" == *-playground-sandbox && "$group" != *$'\n'* ]] || return 1
+  export ARM_SUBSCRIPTION_ID="$subscription"
+  export TF_VAR_resource_group_name="$group"
+  echo "Selected group: $group"
+}
+select_training_group || echo "STOP: check the subscription and resource group."
+~~~
+
+Continue only if **Selected group** matches the portal. Look for an earlier deployment.
+
+~~~bash
+az resource list -g "$TF_VAR_resource_group_name" --query "[?ends_with(name, '-dev-eus-002')].{Name:name,Type:type}" -o table
+~~~
+
+An empty result with no errors is expected for a fresh lab. If you see any matching resources, go to [Recovery](#recovery). The original CLI network ending in `001` can coexist with this exercise.
+
+## 4. Download the code
+
+Git calls downloading a working copy **cloning**. The branch below contains the Terraform lab. The final command lists its files. Run this once in a fresh shell.
+
+~~~bash
+cd "$HOME" &&
+git clone --branch lab/terraform-network --single-branch https://github.com/SteveAMarshall/azure-intelligent-operations-platform.git aiops-terraform-lab &&
+cd aiops-terraform-lab/terraform &&
+pwd && ls -a
+~~~
+
+The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the desired network), `versions.tf` (tool requirements), `.terraform.lock.hcl` (provider versions and checksums), `tests` and `plan.sh`. If cloning fails or the folder already exists, stop. Never delete a previous working folder to retry.
+
+## 5. Preview the changes
+
+~~~bash
+bash plan.sh
+~~~
+
+The script checks the sandbox again, then runs the commands below. Wait for it to finish. You do not need to run each command separately.
+
+| Stage | What to look for |
+| --- | --- |
+| init | Terraform installs the locked Azure provider, the software that talks to Azure. |
+| fmt and validate | Formatting passes quietly and Terraform reports a valid configuration. |
+| test | Two mock tests pass. They check the design and reject an invalid group name. |
+| plan | Azure reads the existing group and Terraform writes a proposed change list to `lab.tfplan`. |
+
+**Stop unless this run succeeded.** An older plan file may still exist after a failure. To reread the new plan, run the following command.
+
+~~~bash
+terraform show lab.tfplan
+~~~
+
+Look for **23 to add, 0 to change, 0 to destroy**. A plus sign means create. Check the actual names, group and address ranges as well as the count.
+
+| Expected new objects | Count |
+| --- | ---: |
+| Virtual network `vnet-aiops-dev-eus-002`, East US, `10.20.0.0/16` | 1 |
+| Subnets and network security groups (NSGs) | 5 + 5 |
+| Inbound rules and subnet-to-NSG associations | 8 + 4 |
+
+The existing group is read only. There should be no changes to `001`. Compare with the [network map](../architecture/network-design.md). If the plan shows changes, replacements or removals in a fresh lab, do not apply it.
+
+## 6. Create the network
+
+**This command makes real changes in the sandbox. A saved plan runs immediately without another confirmation.** Run it only after the checks above, in the same session and directory. If the sandbox changed, discard the old plan and start from step 1 in a fresh sandbox.
+
+~~~bash
+terraform apply lab.tfplan
+~~~
+
+Wait for **Apply complete! Resources: 23 added, 0 changed, 0 destroyed.** If interrupted, preserve this directory and use [Recovery](#recovery). Avoid running a second operation while the first is active.
+
+## 7. Verify the result
+
+Use the original Terraform directory and shell. If the shell variables are missing but you still have the original state, repeat only the selection block in step 3 after confirming the same sandbox. Verify the group before continuing.
+
+~~~bash
+pwd
+echo "$TF_VAR_resource_group_name"
+terraform state list
+~~~
+
+Expect 23 managed entries plus a data lookup for the resource group. State is Terraform’s record of the Azure objects it owns. If missing, stop. Otherwise, check for differences.
+
+~~~bash
+terraform plan
+~~~
+
+Expect **No changes**. Independently check the Azure configuration.
+
+~~~bash
+az network vnet show -g "$TF_VAR_resource_group_name" -n vnet-aiops-dev-eus-002 --query '{Name:name,Status:provisioningState,ManagedBy:tags.ManagedBy,Tags:length(tags)}' -o table
+az network vnet subnet list -g "$TF_VAR_resource_group_name" --vnet-name vnet-aiops-dev-eus-002 --query '[].{Subnet:name,Range:addressPrefix,NSG:networkSecurityGroup.id}' -o table
+~~~
+
+Look for **Succeeded**, **Terraform**, ten tags and five subnets. Only `snet-aks` should have a blank NSG. In the portal, refresh the resource group, open the network ending in `002`, then **Subnets**. Nested rules and associations do not appear as 23 separate top-level resources. This verifies configuration. No running application exists to test connectivity.
+
+## 8. Clean up when finished
+
+Skip this section while you still need the lab. Use the same session, subscription, directory and state. Review the group name, state and proposed deletions first.
+
+~~~bash
+az account show --query name -o tsv
+echo "$TF_VAR_resource_group_name"
+terraform state list
+terraform plan -destroy -out=cleanup.tfplan
+~~~
+
+After a complete, unchanged deployment, expect **0 to add, 0 to change, 23 to destroy**. Stop if anything is unfamiliar, the plan failed, or it includes the resource group or CLI network. Verify that no other workloads have been added to the lab network.
+
+**Only when ready to remove this lab**, run the next command. It applies the saved deletions immediately.
+
+~~~bash
+terraform apply cleanup.tfplan
+~~~
+
+Expect **Destroy complete** or an apply summary showing 23 destroyed. Repeat the resource list command in step 3. It should return no matching rows. The assigned group remains. End the Pluralsight sandbox only when finished with everything in it, including any separate CLI exercises.
+
+## Optional local editor
+
+For reading and editing on a Mac, download [Visual Studio Code](https://code.visualstudio.com/download). Choose the Universal Mac build, open the download, and move the app to Applications. Open VS Code, press **Command + Shift + X**, search for [HashiCorp Terraform](https://marketplace.visualstudio.com/items?itemName=HashiCorp.terraform) and click **Install** on the HashiCorp extension.
+
+To browse a copy without installing Git, open the [lab branch](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/tree/lab/terraform-network), choose **Code → Download ZIP**, extract it, then choose **File → Open Folder** in VS Code and select the extracted directory. Open `terraform/main.tf`. The extension helps edit code. Local edits stay on the laptop. Continue running the lab in Cloud Shell using the reviewed GitHub branch.
+
+## Recovery
+
+| Symptom | What to do |
+| --- | --- |
+| A tool is missing or Bash syntax fails | Check that you opened Bash inside the Azure portal. If the managed shell lacks a required tool, contact Pluralsight support. Avoid restarting a shell that still holds state. |
+| Wrong subscription, multiple groups, no group or access denied | Compare the account with the sandbox tab. Use the supplied private-window sign-in. Keep the checks intact. If the sandbox assignment differs, stop and review the restriction with the lab maintainer. |
+| Git says the directory exists | Inspect it with `ls -la ~/aiops-terraform-lab/terraform`. Only reuse it for the same sandbox. If it contains the matching state, run `cd ~/aiops-terraform-lab/terraform` and return to step 7. |
+| Provider download, validation or tests failed | Check internet access, the Terraform version and the first error. Fix the cause, then rerun step 5. Keep the committed lock file. |
+| Apply stopped partway or the plan is stale | Keep the state. Check `terraform state list`, compare with Azure and create a fresh plan in the same directory. The remaining count may be smaller. Review every change before proceeding. |
+| Network 002 exists but state is lost | Stop. A new clone cannot restore state. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
+| Sandbox expired | Use a new private session and repeat from step 1. Never reuse the expired sandbox’s ID, credentials, plan or state. |
+| Terraform requests a group name or subscription | Cancel with Ctrl+C before starting an operation. Check step 3. Running the planning script alone does not export variables back to your terminal. |
+
+For help, share the failed step, tool version and sanitized error. Keep passwords, account identifiers, plan and state files private.
+
+[Pluralsight sandbox guide](https://help.pluralsight.com/hc/en-us/articles/24425549311380-Cloud-sandboxes-getting-started) · [Azure sandbox restrictions](https://help.pluralsight.com/hc/en-us/articles/24392988447636-Azure-cloud-sandbox) · [Cloud Shell session lifetime](https://learn.microsoft.com/en-us/azure/cloud-shell/get-started/ephemeral) · [Terraform saved plans](https://developer.hashicorp.com/terraform/cli/commands/apply)

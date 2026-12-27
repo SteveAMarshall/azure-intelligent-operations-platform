@@ -1,6 +1,18 @@
 # Azure Intelligent Operations Platform
 
-An Azure cloud engineering portfolio focused on infrastructure automation, operational governance, observability, continuous compliance, AIOps, and self-healing infrastructure.
+**[Start here · Build your first Azure network in a browser](runbooks/new-environment.md)**
+
+This project explores how cloud teams can prevent configuration errors, detect drift and verify repairs. The two exercises are independent. New users can start with Lab 02.
+
+| I want to… | Open |
+| --- | --- |
+| Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
+| Understand the five subnets and eight security rules | [Network design](architecture/network-design.md) |
+| Look up a tag, naming convention or review requirement | [Operating standards](standards/operations.md) |
+| Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
+| Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
+
+**Lab 02 results.** The Terraform run created 23 managed objects and a second plan found no differences. The Azure CLI network remained separate. The instructions below cover the earlier Bash exercise only.
 
 ## Lab 01 · Repair a missing network security group association
 

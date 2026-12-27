@@ -12,18 +12,7 @@ data "azurerm_resource_group" "sandbox" {
 }
 
 locals {
-  tags = {
-    Environment        = "Development"
-    Application        = "IntelligentOps"
-    Owner              = "CloudOperations"
-    CostCenter         = "CC-1001"
-    BusinessUnit       = "Engineering"
-    ManagedBy          = "Terraform"
-    DataClassification = "Internal"
-    Criticality        = "Low"
-    ComplianceScope    = "Lab"
-    AutoShutdown       = "Enabled"
-  }
+  tags = tomap(jsondecode(file("${path.module}/tags.json")))
   # Separate from the CLI exercise in 10.10.0.0/16.
   network = "10.20.0.0/16"
   subnets = {

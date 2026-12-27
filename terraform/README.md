@@ -4,7 +4,9 @@
 
 | File | Purpose |
 | --- | --- |
-| [main.tf](main.tf) | Existing group lookup, ten tags, subnet ranges, rules and associations |
+| [start-sandbox.sh](start-sandbox.sh) | Start with [storage](../bootstrap/main.tf), initialize shared state and preview the network |
+| [shared-state.sh](shared-state.sh) | [Migrate, connect or verify](../runbooks/shared-state.md) |
+| [main.tf](main.tf) | Existing group lookup, [ten tags](tags.json), subnet ranges, rules and associations |
 | [versions.tf](versions.tf) | Terraform 1.7 to below 2.0 and AzureRM 4.x |
 | [.terraform.lock.hcl](.terraform.lock.hcl) | Selected provider version and checksums |
 | [plan.sh](plan.sh) | Checks the sandbox and prepares a saved plan without applying it |
@@ -12,11 +14,11 @@
 
 A clean deployment creates 23 managed objects. In the recorded sandbox exercise, both mock tests passed, Terraform added 23 objects with no changes or deletions, and the next plan reported no changes. The original CLI network remained in place.
 
-**State is local.** Keep the working directory and Cloud Shell session open until cleanup. The provider lock file is separate from Terraform state. Never run the Lab 01 remediation script on this network.
+**State ownership.** The network uses shared Azure Blob state in the fresh sandbox walkthrough. The separate storage deployment keeps local state in the bootstrap directory. Keep that file private and backed up. The provider lock file is separate from Terraform state. Never run the Lab 01 remediation script on this network.
 
 ## Check the code on a Mac
 
-Use a local clone of the `lab/terraform-network` branch. Open the repository folder in VS Code, then choose **Terminal → New Terminal**. From the repository root, run the block below. If your prompt already ends in `terraform`, skip the first line.
+For offline checks, use a fresh local clone of the `lab/terraform-network` branch. Open the repository folder in VS Code, then choose **Terminal → New Terminal**. From the repository root, run the block below. If your prompt already ends in `terraform`, skip the first line.
 
 ~~~bash
 cd terraform
@@ -26,7 +28,7 @@ terraform validate &&
 terraform test
 ~~~
 
-The first initialization needs internet access to download AzureRM. The two tests use a mock provider. They do not need an Azure login or the Azure CLI. Expect **2 passed, 0 failed**. Keep actual deployments in the original Cloud Shell session while it holds the only state.
+The first initialization needs internet access to download AzureRM. The two tests use a mock provider. They do not need an Azure login or the Azure CLI. Expect **2 passed, 0 failed**. For a live deployment use the shared state runbook. Run the same four Terraform checks in the sibling bootstrap directory to test storage. Run `bash tests/shared-state.sh` from this directory to check the helper with simulated commands and jq.
 
 ### Troubleshoot a provider checksum mismatch
 

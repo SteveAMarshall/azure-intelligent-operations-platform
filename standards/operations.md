@@ -17,7 +17,7 @@ Use lowercase words separated by hyphens. The lab maintainer reviews proposed ch
 
 ## Ten required tags
 
-The source is `local.tags` in [main.tf](../terraform/main.tf). Terraform assigns these values directly to the VNet and all five NSGs. This configuration reads the resource group without changing its tags. It does not attach tags to subnets, rules or associations.
+The network and [storage bootstrap](../bootstrap/main.tf) read [tags.json](../terraform/tags.json). Storage also preserves extra group tags, with standard values taking precedence. Terraform assigns these values directly to the VNet and all five NSGs. This configuration reads the resource group without changing its tags. It does not attach tags to subnets, rules or associations.
 
 | Key | Terraform lab value | Decision it supports |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ The lab separates a management area, an application tier and a data tier. A larg
 | --- | --- | --- |
 | VNet | `vnet-aiops-dev-eus-001` | `vnet-aiops-dev-eus-002` |
 | Address space | `10.10.0.0/16` | `10.20.0.0/16` |
-| Ownership | Manual CLI commands | Terraform local state |
+| Ownership | Manual CLI commands | Terraform network state in Azure Blob Storage (shared setup) |
 | Rebuilt by the runbook | No | Yes |
 
 ## Subnet inventory

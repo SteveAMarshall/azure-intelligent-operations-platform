@@ -2,7 +2,7 @@
 
 **Start here if you have never used Azure, Git or a terminal.** You need a browser, an internet connection and a Pluralsight account with Azure Cloud Sandbox access. Use the temporary training account throughout. No laptop installation, personal Azure subscription, GitHub login or credit card is required.
 
-You will create an empty network in East US, check what Azure built and learn how to remove it. No server, database or Kubernetes cluster will be deployed. You can stop after previewing the plan without creating anything.
+You will create an empty network in East US, check what Azure built and learn how to remove it. No server, database or Kubernetes cluster will be deployed. The shared setup first creates a storage account and private container. Stop at the first approval prompt to avoid creating anything.
 
 ## Choose the right starting point
 
@@ -11,6 +11,7 @@ You will create an empty network in East US, check what Azure built and learn ho
 | First visit or your previous sandbox expired | [1. Start a sandbox](#1-start-a-sandbox) |
 | Azure portal already open for a fresh sandbox | [2. Open Bash](#2-open-bash) |
 | You already built network 002 in this session | Keep the original terminal and directory. [7. Verify the result](#7-verify-the-result) |
+| You already have storage or want to move local state | [Shared state guide](shared-state.md) |
 | You lost the terminal, or network 002 exists without its state file | [Recovery](#recovery) |
 | You have an employer or personal subscription | Stop. See [Working outside the training sandbox](../standards/operations.md#working-outside-the-training-sandbox). |
 
@@ -85,11 +86,15 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 
 ## 5. Preview the changes
 
+**Fresh sandbox only.** Start with no storage account for this project and no network 002. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
+
 ~~~bash
-bash plan.sh
+jq --version && bash start-sandbox.sh
 ~~~
 
-The script checks the sandbox again, then runs the commands below. Wait for it to finish. You do not need to run each command separately.
+At the first Terraform prompt review **2 to add, 0 to change, 0 to destroy**. Expect only a Standard LRS storage account in East US and the private `tfstate` container in your assigned group. Type `yes` only for that plan. Wait for the second plan. It does not apply the network.
+
+Save the printed storage name and a private copy of the [bootstrap state](shared-state.md#save-the-bootstrap-state) before closing Cloud Shell. If any step fails, stop and use [recovery](shared-state.md#recovery). The following stages describe the network preview.
 
 | Stage | What to look for |
 | --- | --- |
@@ -168,7 +173,7 @@ After a complete, unchanged deployment, expect **0 to add, 0 to change, 23 to de
 terraform apply cleanup.tfplan
 ~~~
 
-Expect **Destroy complete** or an apply summary showing 23 destroyed. Repeat the resource list command in step 3. It should return no matching rows. The assigned group remains. End the Pluralsight sandbox only when finished with everything in it, including any separate CLI exercises.
+Expect **Destroy complete** or an apply summary showing 23 destroyed. Repeat the resource list command in step 3. It should return no matching rows. The assigned group, storage account and state container remain. They expire with the sandbox. End the Pluralsight sandbox only when finished with everything in it, including any separate CLI exercises.
 
 ## Optional local editor
 
@@ -185,7 +190,7 @@ To browse a copy without installing Git, open the [lab branch](https://github.co
 | Git says the directory exists | Inspect it with `ls -la ~/aiops-terraform-lab/terraform`. Only reuse it for the same sandbox. If it contains the matching state, run `cd ~/aiops-terraform-lab/terraform` and return to step 7. |
 | Provider download, validation or tests failed | Check internet access, the Terraform version and the first error. Fix the cause, then rerun step 5. Keep the committed lock file. |
 | Apply stopped partway or the plan is stale | Keep the state. Check `terraform state list`, compare with Azure and create a fresh plan in the same directory. The remaining count may be smaller. Review every change before proceeding. |
-| Network 002 exists but state is lost | Stop. A new clone cannot restore state. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
+| Network 002 exists but state is lost | If the blob survives, [connect to it](shared-state.md#connect-another-computer). If both copies are gone, stop. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
 | Sandbox expired | Use a new private session and repeat from step 1. Never reuse the expired sandbox’s ID, credentials, plan or state. |
 | Terraform requests a group name or subscription | Cancel with Ctrl+C before starting an operation. Check step 3. Running the planning script alone does not export variables back to your terminal. |
 

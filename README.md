@@ -7,12 +7,13 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | I want to… | Open |
 | --- | --- |
 | Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
+| Create storage first, migrate local state or connect another Mac | [Shared Terraform state](runbooks/shared-state.md) |
 | Understand the five subnets and eight security rules | [Network design](architecture/network-design.md) |
 | Look up a tag, naming convention or review requirement | [Operating standards](standards/operations.md) |
 | Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
 | Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
 
-**Lab 02 results.** The Terraform run created 23 managed objects and a second plan found no differences. The Azure CLI network remained separate. The instructions below cover the earlier Bash exercise only.
+**Lab 02 results.** The Terraform run created 23 managed objects and a second plan found no differences. The Azure CLI network remained separate. A manual migration to Blob Storage preserved all 23 objects and a Mac plan found no changes. A fresh sandbox now starts with a separate storage deployment. The instructions below cover the earlier Bash exercise only.
 
 ## Lab 01 · Repair a missing network security group association
 

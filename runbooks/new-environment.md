@@ -28,6 +28,8 @@ If your plan has no Azure sandbox, ask the plan administrator about access. Do n
 
 ## 2. Open Bash
 
+**On a Mac with an existing clone**, use [Mac setup](#mac-setup) below instead of the Cloud Shell instructions. Both routes continue at step 3.
+
 Click the **Cloud Shell** terminal icon (`>_`) in the Azure portal’s top bar. Choose **Bash**. If asked about storage, select **No storage account required**, choose **P6-Real Hands-On Labs** and click **Apply**. This button starts the terminal. A later Terraform command creates the network.
 
 Wait for a prompt ending in `$`. If it starts with `PS`, switch to Bash using the shell selector. Copy one code block at a time using GitHub’s copy button. Paste into the terminal, press Enter and wait for the prompt to return. Do not type the prompt itself. Stop on an error.
@@ -42,6 +44,38 @@ az group list --query '[].{Group:name,Location:location}' -o table
 ~~~
 
 **Check:** Bash prints a version. Git downloads the code, Azure CLI (`az`) talks to Azure, and Terraform builds the network. Use Terraform 1.7 or later in the 1.x series. The subscription must be **P6-Real Hands-On Labs**, state **Enabled**, with exactly one matching playground group. Compare it to the portal. If anything differs, stop and see [Recovery](#recovery).
+
+Cloud Shell users can skip to [step 3](#3-select-the-target).
+
+### Mac setup
+
+After step 1, open a new Terminal window. Check that all five tools print versions. See [tool installation links](shared-state.md#connect-another-computer) if needed. Use Bash for the following steps so the selection variables stay in the same shell.
+
+~~~bash
+bash
+~~~
+
+~~~bash
+bash --version
+terraform version
+az version
+jq --version
+git --version
+~~~
+
+Sign in with the **new** sandbox identity using a private browser window. Keep the device code private. Select the training subscription if asked.
+
+~~~bash
+az login --use-device-code
+~~~
+
+~~~bash
+az account show --output table
+az group list --output table
+az resource list --output table
+~~~
+
+Expect **P6-Real Hands-On Labs**, **Enabled**, one assigned playground group matching the portal and no project resources for a fresh lab. The subscription ID can stay the same across sessions. Check the new group name. Its location may differ from the East US deployment region. If authentication fails, check the sandbox timer before retrying. After expiration, start at step 1 and keep the old cache, state and plans separate.
 
 ## 3. Select the target
 
@@ -73,6 +107,31 @@ An empty result with no errors is expected for a fresh lab. If you see any match
 
 ## 4. Download the code
 
+### Mac with an existing clone
+
+After step 3, check the original repository. Adjust the path if you keep it elsewhere.
+
+~~~bash
+cd ~/Projects/azure-intelligent-operations-platform &&
+git status &&
+git branch --show-current
+~~~
+
+Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-002` to an unused folder name for later runs.
+
+~~~bash
+git pull --ff-only origin lab/terraform-network &&
+git log -1 --oneline &&
+LAB="$HOME/Projects/aiops-sandbox-002" &&
+git worktree add --detach "$LAB" HEAD &&
+cd "$LAB/terraform" &&
+pwd && ls -la
+~~~
+
+Expect the latest reviewed commit, a detached checkout at the same commit and a path ending in the new folder’s `terraform` directory. Stop if you see an existing `.terraform/`, `backend.tf`, state file or saved plan. Keep `.terraform.lock.hcl` in place. Continue directly to [step 5](#5-preview-the-changes).
+
+### Cloud Shell or first clone
+
 Git calls downloading a working copy **cloning**. The branch below contains the Terraform lab. The final command lists its files. Run this once in a fresh shell.
 
 ~~~bash
@@ -89,12 +148,35 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 **Fresh sandbox only.** Start with no storage account for this project and no network 002. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
 
 ~~~bash
-jq --version && bash start-sandbox.sh
+jq --version && time bash start-sandbox.sh
 ~~~
 
-At the first Terraform prompt review **2 to add, 0 to change, 0 to destroy**. Expect only a Standard LRS storage account in East US and the private `tfstate` container in your assigned group. Type `yes` only for that plan. Wait for the second plan. It does not apply the network.
+### Storage approval
 
-Save the printed storage name and a private copy of the [bootstrap state](shared-state.md#save-the-bootstrap-state) before closing Cloud Shell. If any step fails, stop and use [recovery](shared-state.md#recovery). The following stages describe the network preview.
+Expect the selected subscription and group to match step 3. The selection may print more than once. Terraform initializes the locked AzureRM provider, validates the storage configuration and runs `storage` and `reject_other_groups`. Expect **Success! 2 passed, 0 failed.** These tests use a mock provider. The next prompt controls a real deployment.
+
+~~~text
+Plan: 2 to add, 0 to change, 0 to destroy.
+~~~
+
+Before typing `yes` at **Enter a value**, check all of the following.
+
+| Plan item | Expected value |
+| --- | --- |
+| Only two additions | `azurerm_storage_account.state` and `azurerm_storage_container.state` |
+| Account | Assigned group, East US, StorageV2, Standard, LRS. Name begins with `staiopstf` and ends with 14 generated hex characters. |
+| Container | `tfstate` with private access |
+| Access | HTTPS only, minimum TLS 1.2, shared keys and anonymous blob access disabled. The lab uses a public network endpoint with authentication. |
+| Recovery | Blob versioning enabled, blob and container soft delete each set to 7 days |
+| Tags | All [ten standard tags](../terraform/tags.json), including `ManagedBy = Terraform`. Extra group tags may also appear. |
+
+Stop on an unexpected target, change, deletion or failed check. If all checks pass, enter `yes` once. Expect **Apply complete! Resources: 2 added, 0 changed, 0 destroyed.** Record the generated storage account name. Save a private copy of [bootstrap state](shared-state.md#save-the-bootstrap-state). On a Mac the file is `../bootstrap/terraform.tfstate` relative to the network folder. Keep it in encrypted storage outside the repository.
+
+### Automatic network preview
+
+Stay in the same terminal. The script continues automatically. Expect Terraform to configure the `azurerm` backend using container `tfstate` and key `dev/network/terraform.tfstate`. A fresh deployment should never ask to copy old state. Expect the network tests `network_baseline` and `reject_other_groups` to report **Success! 2 passed, 0 failed.** If any stage fails, stop and follow [recovery](shared-state.md#recovery).
+
+The script **stops after saving the network plan**. There is no second approval prompt inside the script. Record the elapsed time printed at the end. It includes your storage review time and excludes the network apply in step 6.
 
 | Stage | What to look for |
 | --- | --- |
@@ -139,13 +221,13 @@ echo "$TF_VAR_resource_group_name"
 terraform state list
 ~~~
 
-Expect 23 managed entries plus a data lookup for the resource group. State is Terraform’s record of the Azure objects it owns. If missing, stop. Otherwise, check for differences.
+Expect 23 managed entries plus a data lookup for the resource group. State is Terraform’s record of the Azure objects it owns. If missing, stop. Otherwise, verify the backend, expected network ID and resource count, then check for differences.
 
 ~~~bash
-terraform plan
+bash shared-state.sh verify
 ~~~
 
-Expect **No changes**. Independently check the Azure configuration.
+Expect a nonempty state blob and **No changes. Your infrastructure matches the configuration.** Independently check the Azure configuration.
 
 ~~~bash
 az network vnet show -g "$TF_VAR_resource_group_name" -n vnet-aiops-dev-eus-002 --query '{Name:name,Status:provisioningState,ManagedBy:tags.ManagedBy,Tags:length(tags)}' -o table

@@ -87,7 +87,8 @@ The helper derives the expected account name, looks up its provisioning status, 
 | Login or container lookup fails | Resolve the identity or access issue first. Keep the original state. |
 | No account listed and no local objects | Confirm the account really is absent in the portal and the sandbox is unchanged. If the preflight stopped before apply, resume step 5. |
 | Account succeeded and is tracked with the same name | Save a private copy of any bootstrap state. Review a bootstrap plan as shown below. |
-| Account exists but is untracked, tainted, or has a different name | Stop and reconcile ownership, state and provisioning health before retrying. Do not remove state, untaint, delete, or import automatically. |
+| Matching account shows `[tainted]` after the Blob login failure | Follow [the tainted account checks](#check-a-tainted-storage-account) before proceeding. |
+| Account exists but is untracked or has a different name | Stop and reconcile ownership, state and provisioning health before retrying. Do not remove state, untaint, delete, or import automatically. |
 | Provisioning is in progress or failed | Check the portal activity log and wait for a terminal status before deciding how to recover. |
 
 3. Only for matching, healthy, tracked storage in the original initialized bootstrap directory, preview from the network folder.
@@ -97,7 +98,56 @@ source ./sandbox.sh &&
 terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s
 ~~~
 
-If only the private container is missing, expect one container addition. Stop on account creation, replacement, deletion or unreviewed changes. For a reviewed container addition, run `bash shared-state.sh bootstrap` and check the interactive plan again. Once both resources are confirmed and no network backend has been initialized, continue with `bash shared-state.sh fresh` and `bash plan.sh` for an empty destination. For existing remote state use the connection instructions instead.
+If only the private container is missing, expect one container addition. Stop on account creation, replacement, deletion or unreviewed changes. For a reviewed container addition, run `bash shared-state.sh bootstrap` and check the interactive plan again. After a successful container creation, repeat the bootstrap plan above and expect no changes. Run `bash shared-state.sh inspect` again and [resume step 5](new-environment.md#resume-an-interrupted-step-5). For existing remote state use the connection instructions instead.
+
+### Check a tainted storage account
+
+Use this procedure only for the interrupted step 5 storage creation after fixing Blob authentication. A taint means Terraform could not verify completion. Clearing it changes local state without repairing Azure. Verify the account first. Stop for a different failure, missing state, unexpected resources or an account you cannot identify.
+
+From the original `terraform` folder, compare the selected group and account name from `inspect` with the original plan. If the group variable is missing, repeat the selection block in [step 3](new-environment.md#3-select-the-target) and confirm the original group. Paste the **account name only** when prompted.
+
+~~~bash
+read -r -p "Bootstrap account name: " SA
+az storage account show --resource-group "$TF_VAR_resource_group_name" --name "$SA" \
+  --query '{id:id,status:provisioningState,region:location,kind:kind,sku:sku.name,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,public:allowBlobPublicAccess,keys:allowSharedKeyAccess,tags:tags}' -o json &&
+az storage account blob-service-properties show --resource-group "$TF_VAR_resource_group_name" --account-name "$SA" \
+  --query '{versioning:isVersioningEnabled,blobs:deleteRetentionPolicy,containers:containerDeleteRetentionPolicy}' -o json
+~~~
+
+Expect `Succeeded` and **all** [storage approval settings](new-environment.md#storage-approval), including both enabled seven-day retention policies. Stop on any mismatch. Check that the local state ID matches the Azure ID and back up the file before changing it.
+
+~~~bash
+(
+  set -eu
+  umask 077
+  id=$(az storage account show -g "$TF_VAR_resource_group_name" -n "$SA" --query id -o tsv)
+  cd ../bootstrap
+  jq -e --arg id "$id" '
+    [.resources[] | select(.mode=="managed") | . as $r | .instances[] |
+      {type:$r.type,name:$r.name,status:.status,id:.attributes.id}] ==
+    [{type:"azurerm_storage_account",name:"state",status:"tainted",id:$id}]
+  ' terraform.tfstate >/dev/null
+  backup=$(mktemp "$HOME/bootstrap-state-backup.XXXXXXXX")
+  cp terraform.tfstate "$backup"
+  echo "Verified one tainted account. Private backup: $backup"
+)
+~~~
+
+**Stop unless the backup confirmation appears.** The parentheses keep your terminal in the network folder. In ephemeral Cloud Shell, download that backup privately before proceeding. With the same sandbox selected and no other Terraform operation running, clear only the verified marker and preview the result.
+
+~~~bash
+terraform -chdir=../bootstrap untaint azurerm_storage_account.state &&
+terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s
+~~~
+
+Expect **1 to add, 0 to change, 0 to destroy**. The only addition must be the private `tfstate` container under that exact account. Stop on any other result. Run `bash shared-state.sh bootstrap` from the network folder. It generates a new interactive plan. Approve only the same container addition. Then check both results.
+
+~~~bash
+terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s &&
+bash shared-state.sh inspect
+~~~
+
+Expect no changes, both objects tracked and container existence confirmed. [Resume step 5 at storage only](new-environment.md#resume-an-interrupted-step-5). Keep state, credentials and saved plans out of Git.
 
 ### Storage succeeded but the initial network plan stopped
 

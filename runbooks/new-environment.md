@@ -145,6 +145,10 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 
 ## 5. Preview the changes
 
+**Step 5 creates real storage and saves a network preview. Step 6 creates the network.** Run these commands from the repository’s `terraform` directory. If a previous attempt stopped, go straight to [Resume an interrupted step 5](#resume-an-interrupted-step-5).
+
+### Start an empty sandbox
+
 **Fresh sandbox only.** This walkthrough uses the standard [deployment profile](deployment-profiles.md). Leave `deployment.json` absent for the script to select 001. Existing 002 worktrees retain their original settings and must skip this step. Start with no storage account for this project and no existing Terraform network. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
 
 Cloud Shell can list the resource group but still fail to obtain a token for the specific Blob endpoint. The bootstrap checks this before applying. If you see an unsupported MSI audience or a failure reading static website properties, keep this shell open and follow [Blob login recovery](shared-state.md#cloud-shell-blob-login). A failed apply can leave an account in Azure. Never restart a partial deployment blindly.
@@ -152,6 +156,8 @@ Cloud Shell can list the resource group but still fail to obtain a token for the
 ~~~bash
 jq --version && time bash start-sandbox.sh
 ~~~
+
+The first `Initializing the backend...` message comes from the bootstrap directory. Terraform uses a local file there, so Azure storage can start empty. The account-specific Blob token check verifies login before creation. It does not require an existing account. The network uses a separate Azure backend after storage is ready.
 
 ### Storage approval
 
@@ -172,7 +178,7 @@ Before typing `yes` at **Enter a value**, check all of the following.
 | Recovery | Blob versioning enabled, blob and container soft delete each set to 7 days |
 | Tags | All [ten standard tags](../terraform/tags.json), including `ManagedBy = Terraform`. Extra group tags may also appear. |
 
-Stop on an unexpected target, change, deletion or failed check. If all checks pass, enter `yes` once. Expect **Apply complete! Resources: 2 added, 0 changed, 0 destroyed.** Record the generated storage account name. Save a private copy of [bootstrap state](shared-state.md#save-the-bootstrap-state). On a Mac the file is `../bootstrap/terraform.tfstate` relative to the network folder. Keep it in encrypted storage outside the repository.
+Stop on an unexpected target, change, deletion or failed check. If all checks pass, type only `yes` at the Terraform prompt and press Enter. Entering `clear` or another command cancels approval. Wait for the shell prompt to return before running another command. Expect **Apply complete! Resources: 2 added, 0 changed, 0 destroyed.** Record the generated storage account name. Save a private copy of [bootstrap state](shared-state.md#save-the-bootstrap-state). On a Mac the file is `../bootstrap/terraform.tfstate` relative to the network folder. Keep it in encrypted storage outside the repository.
 
 ### Automatic network preview
 
@@ -186,6 +192,8 @@ The script **stops after saving the network plan**. There is no second approval 
 | fmt and validate | Formatting passes quietly and Terraform reports a valid configuration. |
 | test | Two mock tests pass. They check the design and reject an invalid group name. |
 | plan | Azure reads the existing group and Terraform writes a proposed change list to `lab.tfplan`. |
+
+### Review the saved network plan
 
 **Stop unless this run succeeded.** An older plan file may still exist after a failure. To reread the new plan, run the following command.
 
@@ -203,7 +211,47 @@ Look for **23 to add, 0 to change, 0 to destroy**. A plus sign means create. Che
 
 The existing group is read only. Only create resources in the assigned, previously empty group. Compare with the [network map](../architecture/network-design.md). If the plan shows changes, replacements or removals in a fresh lab, do not apply it.
 
+**Ready for [step 6](#6-create-the-network)** when this run saved `lab.tfplan`, you reviewed the correct sandbox and all 23 additions, and there are no changes or deletions. Skip the recovery instructions below.
+
+### Resume an interrupted step 5
+
+Keep the original terminal and working directory open. Do not run a second command while Terraform is working. If the script stopped, return to the same repository’s `terraform` directory. Run this read-only check.
+
+~~~bash
+pwd
+bash shared-state.sh inspect
+~~~
+
+Check the exact group from step 3, the target VNet ending in `-001` and the standard key above. Stop if any differ. The inspection compares Azure storage with the local bootstrap file. It does not verify the network plan.
+
+| What happened | Where to resume |
+| --- | --- |
+| Unsupported MSI token audience or Blob login failed | Follow [Cloud Shell login recovery](shared-state.md#cloud-shell-blob-login) in this session. Confirm the same sandbox and inspect again. |
+| Approval canceled before creation or the preflight failed | Only after fixing the cause and confirming no project resources, state files or backend configuration exist, [start again](#start-an-empty-sandbox). |
+| Account exists but is tainted, untracked, mismatched or missing its container | Follow [storage recovery](shared-state.md#cloud-shell-blob-login). Do not rerun the fresh start or proceed to step 6. |
+| Both storage resources are healthy but the network backend has never been initialized | Follow the storage-only instructions below. |
+| Azure backend initialization succeeded but network checks or planning failed | Resolve the first error. For the same initialized, empty network backend, run `bash plan.sh` alone and [review the new plan](#review-the-saved-network-plan). |
+| Network or populated network state already exists, or initialization stopped midway | Stop and follow [shared state recovery](shared-state.md#recovery). |
+
+**Storage only.** Use this path only if the account reports `Succeeded`, both matching local resources show `[tracked]`, the Blob token is available and the `tfstate` container exists. Confirm the bootstrap plan reports no changes. Save the [current bootstrap state](shared-state.md#save-the-bootstrap-state). Check that this checkout has no `backend.tf`, cached network backend, local network state or old plan, and that the sandbox has no network or network state blob.
+
+~~~bash
+bash shared-state.sh fresh &&
+bash plan.sh
+~~~
+
+`fresh` connects the empty network backend to the existing storage. `&&` runs the network preview only if that succeeded. If you see `Shared backend required`, planning ran before the backend was configured. Stop and check the earlier error. After success, [review the saved network plan](#review-the-saved-network-plan) before continuing.
+
 ## 6. Create the network
+
+Run step 6 in the **`terraform` directory** of the checkout used in step 5. If you are in its `bootstrap` directory, run `cd ../terraform` first. Confirm the path ends in `/terraform` and inspect the plan again.
+
+~~~bash
+pwd
+terraform show lab.tfplan
+~~~
+
+If the file is missing, stop and [resume step 5](#resume-an-interrupted-step-5). Confirm this is the current sandbox’s plan with **23 to add, 0 to change, 0 to destroy**.
 
 **This command makes real changes in the sandbox. A saved plan runs immediately without another confirmation.** Run it only after the checks above, in the same session and directory. If the sandbox changed, discard the old plan and start from step 1 in a fresh sandbox.
 
@@ -273,7 +321,7 @@ To browse a copy without installing Git, open the [lab branch](https://github.co
 | A tool is missing or Bash syntax fails | Check that you opened Bash inside the Azure portal. If the managed shell lacks a required tool, contact Pluralsight support. Avoid restarting a shell that still holds state. |
 | Wrong subscription, multiple groups, no group or access denied | Compare the account with the sandbox tab. Use the supplied private-window sign-in. Keep the checks intact. If the sandbox assignment differs, stop and review the restriction with the lab maintainer. |
 | Git says the directory exists | Inspect it with `ls -la ~/aiops-terraform-lab/terraform`. Only reuse it for the same sandbox. If it contains the matching state, run `cd ~/aiops-terraform-lab/terraform` and return to step 7. |
-| Provider download, validation or tests failed | Check internet access, the Terraform version and the first error. Fix the cause, then rerun step 5. Keep the committed lock file. |
+| Provider download, validation or tests failed | Check internet access, the Terraform version and the first error. Fix the cause, then [resume at the failed stage](#resume-an-interrupted-step-5). Keep the committed lock file. |
 | Apply stopped partway or the plan is stale | Keep the state. Check `terraform state list`, compare with Azure and create a fresh plan in the same directory. The remaining count may be smaller. Review every change before proceeding. |
 | Terraform network exists but state is lost | If the blob survives, [connect to it](shared-state.md#connect-another-computer). If both copies are gone, stop. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
 | Sandbox expired | Use a new private session and repeat from step 1. Never reuse the expired sandbox’s ID, credentials, plan or state. |

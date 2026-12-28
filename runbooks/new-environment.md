@@ -6,6 +6,11 @@ You will create an empty network in East US, check what Azure built and learn ho
 
 **This walkthrough assumes a fresh install.** Start with the resource group supplied by the sandbox, a new working directory, and no project storage, backend configuration, Terraform state or saved plan. Steps 1–6 include creating everything the network needs. Never delete an earlier deployment or its files to make a sandbox look empty.
 
+**Where to run the lab**
+
+- **Step 1** — Use your browser to open Pluralsight and the Azure portal.
+- **Steps 2–8** — Enter every command in **Azure Cloud Shell (Bash)** inside the Azure portal. Keep that session open. Even on a Mac with an existing copy of this repository, you can complete the entire walkthrough in the browser.
+
 ## Choose the right starting point
 
 | Your situation | Start here |
@@ -21,6 +26,8 @@ You will create an empty network in East US, check what Azure built and learn ho
 
 ## 1. Start a sandbox
 
+**Browser · Pluralsight and Azure portal**
+
 1. Sign in to [Pluralsight](https://app.pluralsight.com/). Open **Hands-on**, then **Hands-On Playground**. In **Cloud Sandboxes**, choose **Get Started** if shown.
 2. On the **Azure Sandbox** card, choose **Open Sandbox**, then **Start Sandbox**. Wait for the sign-in details. Leave the timer tab open.
 3. Open the supplied Azure link in a private browser window. Use **Use another account** if prompted. Copy the temporary username and password from Pluralsight into Microsoft’s sign-in form. Keep them out of chat, screenshots and GitHub.
@@ -30,7 +37,9 @@ If your plan has no Azure sandbox, ask the plan administrator about access. Do n
 
 ## 2. Open Bash
 
-**On a Mac with an existing clone**, use [Mac setup](#mac-setup) below instead of the Cloud Shell instructions. Both routes continue at step 3.
+**Azure portal · Cloud Shell (Bash)**
+
+**Use the Azure portal in your browser. Leave Mac Terminal and the VS Code terminal closed for this walkthrough.**
 
 Click the **Cloud Shell** terminal icon (`>_`) in the Azure portal’s top bar. Choose **Bash**. If asked about storage, select **No storage account required**, choose **P6-Real Hands-On Labs** and click **Apply**. This button starts the terminal. A later Terraform command creates the network.
 
@@ -47,39 +56,11 @@ az group list --query '[].{Group:name,Location:location}' -o table
 
 **Check:** Bash prints a version. Git downloads the code, Azure CLI (`az`) talks to Azure, and Terraform builds the network. Use Terraform 1.7 or later in the 1.x series. The subscription must be **P6-Real Hands-On Labs**, state **Enabled**, with exactly one matching playground group. Compare it to the portal. If anything differs, stop and see [Recovery](#recovery).
 
-Cloud Shell users can skip to [step 3](#3-select-the-target).
-
-### Mac setup
-
-After step 1, open a new Terminal window. Check that all five tools print versions. See [tool installation links](shared-state.md#connect-another-computer) if needed. Use Bash for the following steps so the selection variables stay in the same shell.
-
-~~~bash
-bash
-~~~
-
-~~~bash
-bash --version
-terraform version
-az version
-jq --version
-git --version
-~~~
-
-Sign in with the **new** sandbox identity using a private browser window. Keep the device code private. Select the training subscription if asked.
-
-~~~bash
-az login --use-device-code
-~~~
-
-~~~bash
-az account show --output table
-az group list --output table
-az resource list --output table
-~~~
-
-Expect **P6-Real Hands-On Labs**, **Enabled**, one assigned playground group matching the portal and no project resources for a fresh lab. The subscription ID can stay the same across sessions. Check the new group name. Its location may differ from the East US deployment region. If authentication fails, check the sandbox timer before retrying. After expiration, start at step 1 and keep the old cache, state and plans separate.
+When you see the prompt again (for example, `cloud [ ~ ]$`), continue to [step 3](#3-select-the-target) in that same window.
 
 ## 3. Select the target
+
+**Azure Cloud Shell (Bash) · Same session as step 2**
 
 This block reads the current subscription and group. It saves the selection in this Bash session so each Terraform command uses the same target. No IDs need to be typed. The checks prevent an old selection from carrying over if discovery fails.
 
@@ -109,32 +90,11 @@ An empty result with no errors is expected for a fresh lab. If you see any match
 
 ## 4. Download the code
 
-### Mac with an existing clone
-
-After step 3, check the original repository. Adjust the path if you keep it elsewhere.
-
-~~~bash
-cd ~/Projects/azure-intelligent-operations-platform &&
-git status &&
-git branch --show-current
-~~~
-
-Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-003` to an unused folder name for later runs.
-
-~~~bash
-git pull --ff-only origin lab/terraform-network &&
-git log -1 --oneline &&
-LAB="$HOME/Projects/aiops-sandbox-003" &&
-git worktree add --detach "$LAB" HEAD &&
-cd "$LAB/terraform" &&
-pwd && ls -la
-~~~
-
-Expect the latest reviewed commit, a detached checkout at the same commit and a path ending in the new folder’s `terraform` directory. Stop if you see an existing `.terraform/`, `backend.tf`, state file or saved plan. Keep `.terraform.lock.hcl` in place. Continue directly to [step 5](#5-preview-the-changes).
+**Azure Cloud Shell (Bash) · Same session as step 2**
 
 ### Cloud Shell or first clone
 
-Git calls downloading a working copy **cloning**. The branch below contains the Terraform lab. The final command lists its files. Run this once in a fresh shell.
+Git calls downloading a working copy **cloning**. The branch below contains the Terraform lab. The final command lists its files. Run this once in the same Bash session you used for step 3. The working copy will be in Cloud Shell.
 
 ~~~bash
 cd "$HOME" &&
@@ -146,6 +106,8 @@ pwd && ls -a
 The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the desired network), `versions.tf` (tool requirements), `.terraform.lock.hcl` (provider versions and checksums), `tests` and `plan.sh`. If cloning fails or the folder already exists, stop. Never delete a previous working folder to retry.
 
 ## 5. Preview the changes
+
+**Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
 
 **Step 5 creates real storage and saves a network preview. Step 6 creates the network.** Run these commands from the repository’s `terraform` directory. If a previous attempt stopped, go straight to [Resume an interrupted step 5](#resume-an-interrupted-step-5).
 
@@ -180,7 +142,7 @@ Before typing `yes` at **Enter a value**, check all of the following.
 | Recovery | Blob versioning enabled, blob and container soft delete each set to 7 days |
 | Tags | All [ten standard tags](../terraform/tags.json), including `ManagedBy = Terraform`. Extra group tags may also appear. |
 
-Stop on an unexpected target, change, deletion or failed check. If all checks pass, type only `yes` at the Terraform prompt and press Enter. Entering `clear` or another command cancels approval. Wait for the shell prompt to return before running another command. Expect **Apply complete! Resources: 2 added, 0 changed, 0 destroyed.** Record the generated storage account name. Save a private copy of [bootstrap state](shared-state.md#save-the-bootstrap-state). On a Mac the file is `../bootstrap/terraform.tfstate` relative to the network folder. Keep it in encrypted storage outside the repository.
+Stop on an unexpected target, change, deletion or failed check. If all checks pass, type only `yes` at the Terraform prompt and press Enter. Entering `clear` or another command cancels approval. Wait for the shell prompt to return before running another command. Expect **Apply complete! Resources: 2 added, 0 changed, 0 destroyed.** Record the generated storage account name. Save a private copy of [bootstrap state](shared-state.md#save-the-bootstrap-state). The file is `../bootstrap/terraform.tfstate` relative to the network folder. Keep it in encrypted storage outside the repository.
 
 ### Automatic network preview
 
@@ -217,6 +179,8 @@ The existing group is read only. Only create resources in the assigned, previous
 
 ## 6. Create the network
 
+**Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
+
 Run step 6 in the **`terraform` directory** of the checkout used in step 5. If you are in its `bootstrap` directory, run `cd ../terraform` first. Confirm the path ends in `/terraform` and inspect the plan again.
 
 ~~~bash
@@ -235,6 +199,8 @@ terraform apply lab.tfplan
 Wait for **Apply complete! Resources: 23 added, 0 changed, 0 destroyed.** If interrupted, preserve this directory and use [Recovery](#recovery). Avoid running a second operation while the first is active.
 
 ## 7. Verify the result
+
+**Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
 
 Use the original Terraform directory and shell. If the shell variables are missing but you still have the original state, repeat only the selection block in step 3 after confirming the same sandbox. Verify the group before continuing.
 
@@ -262,6 +228,8 @@ Look for **Succeeded**, **Terraform**, ten tags and five subnets. Only `snet-aks
 
 ## 8. Clean up when finished
 
+**Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
+
 Skip this section while you still need the lab. Use the same session, subscription, directory and state. Review the group name, state and proposed deletions first.
 
 ~~~bash
@@ -280,6 +248,63 @@ terraform apply cleanup.tfplan
 ~~~
 
 Expect **Destroy complete** or an apply summary showing 23 destroyed. Repeat the resource list command in step 3. It should return no matching rows. The assigned group, storage account and state container remain. They expire with the sandbox. End the Pluralsight sandbox only when finished with everything in it, including any separate CLI exercises.
+
+## Optional Mac Terminal route
+
+**Skip this section if you started in Cloud Shell.** This separate route is for running the entire lab locally with an existing clone. After step 1, substitute [Mac setup](#mac-setup) for step 2. Run [step 3](#3-select-the-target) locally, then substitute [Mac with an existing clone](#mac-with-an-existing-clone) for step 4. Keep using that same local Bash session for steps 5–8. The Cloud Shell labels in those steps apply to the browser walkthrough only.
+
+### Mac setup
+
+After step 1, open a new Terminal window. Check that all five tools print versions. See [tool installation links](shared-state.md#connect-another-computer) if needed. Use Bash for the following steps so the selection variables stay in the same shell.
+
+~~~bash
+bash
+~~~
+
+~~~bash
+bash --version
+terraform version
+az version
+jq --version
+git --version
+~~~
+
+Sign in with the **new** sandbox identity using a private browser window. Keep the device code private. Select the training subscription if asked.
+
+~~~bash
+az login --use-device-code
+~~~
+
+~~~bash
+az account show --output table
+az group list --output table
+az resource list --output table
+~~~
+
+Expect **P6-Real Hands-On Labs**, **Enabled**, one assigned playground group matching the portal and no project resources for a fresh lab. The subscription ID can stay the same across sessions. Check the new group name. Its location may differ from the East US deployment region. If authentication fails, check the sandbox timer before retrying. After expiration, start at step 1 and keep the old cache, state and plans separate.
+
+### Mac with an existing clone
+
+After step 3, check the original repository. Adjust the path if you keep it elsewhere.
+
+~~~bash
+cd ~/Projects/azure-intelligent-operations-platform &&
+git status &&
+git branch --show-current
+~~~
+
+Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-003` to an unused folder name for later runs.
+
+~~~bash
+git pull --ff-only origin lab/terraform-network &&
+git log -1 --oneline &&
+LAB="$HOME/Projects/aiops-sandbox-003" &&
+git worktree add --detach "$LAB" HEAD &&
+cd "$LAB/terraform" &&
+pwd && ls -la
+~~~
+
+Expect the latest reviewed commit, a detached checkout at the same commit and a path ending in the new folder’s `terraform` directory. Stop if you see an existing `.terraform/`, `backend.tf`, state file or saved plan. Keep `.terraform.lock.hcl` in place. Continue directly to [step 5](#5-preview-the-changes).
 
 ## Optional local editor
 

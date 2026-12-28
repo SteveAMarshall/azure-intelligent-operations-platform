@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp plan.sh start-sandbox.sh shared-state.sh sandbox.sh backend.tf.example "$tmp/"
+cp -R settings profiles "$tmp/"
+cp profile.sh plan.sh start-sandbox.sh shared-state.sh sandbox.sh backend.tf.example "$tmp/"
 cd "$tmp"
 export HOME="$tmp" PATH="$tmp:$PATH"
 export account=staiopstf1234567890 group=demo-playground-sandbox
@@ -12,7 +13,8 @@ export network=vnet-aiops-dev-eus-002 present=true
 cat > az <<'AZ'
 #!/usr/bin/env bash
 case "$*" in
-  "resource list"*|"storage account list"*) exit 0 ;;
+  "resource list"*) echo "${conflict:-}" ;;
+  "storage account list"*) exit 0 ;;
   "account show --query name"*) echo "${sub:-P6-Real Hands-On Labs}" ;;
   "account show --query id"*) echo sub ;;
   "group list"*) echo demo-playground-sandbox ;;
@@ -34,7 +36,10 @@ case "$1" in
   init)
     if [[ $* == *-reconfigure* ]]; then
       mkdir -p .terraform
-      jq -n --arg sa "$account" --arg rg "$group" '{backend:{type:"azurerm",config:{storage_account_name:$sa,resource_group_name:$rg,container_name:"tfstate",key:"dev/network/terraform.tfstate",use_azuread_auth:true}}}' > .terraform/terraform.tfstate
+      for arg in "$@"; do
+        case "$arg" in -backend-config=key=*) key=${arg#-backend-config=key=} ;; esac
+      done
+      jq -n --arg key "$key" --arg sa "$account" --arg rg "$group" '{backend:{type:"azurerm",config:{storage_account_name:$sa,resource_group_name:$rg,container_name:"tfstate",key:$key,use_azuread_auth:true}}}' > .terraform/terraform.tfstate
     fi ;;
   fmt|test|validate|plan) exit 0 ;;
   *) exit 10 ;;
@@ -68,8 +73,16 @@ grep -q 'init -reconfigure' calls
 grep -q '^plan .*detailed-exitcode' calls
 if grep -Eq 'apply|migrate-state' calls; then exit 1; fi
 mkdir -p lab/terraform lab/bootstrap
-cp *.sh backend.tf.example lab/terraform/
+cp -R settings profiles *.sh backend.tf.example lab/terraform/
+if conflict=vnet-aiops-dev-eus-001 bash lab/terraform/start-sandbox.sh; then exit 1; fi
+[[ ! -e lab/bootstrap/calls ]]
 network='' present=false bash lab/terraform/start-sandbox.sh
+grep -q 'key=dev/aiops/eus/001/network/terraform.tfstate' lab/terraform/calls
+cp profiles/qa.json lab/terraform/deployment.json
+if network='' present=false bash lab/terraform/plan.sh; then exit 1; fi
+grep -q 'key=dev/network/terraform.tfstate' calls
+qa=$(cd lab/terraform && bash profile.sh)
+[[ $qa == "Target: vnet-transfer-qa-eus2-001 / qa/transfer/eus2/001/network/terraform.tfstate" ]]
 grep -q '^apply ' lab/bootstrap/calls
 grep -q '^plan .*lab.tfplan' lab/terraform/calls
 # Reproduce the first plan with a serialized empty state after initialization.
@@ -94,4 +107,14 @@ network='' reject_plan
 sed 's/demo-playground-sandbox/other-playground-sandbox/g' sample > other
 mv other sample
 reject_plan
+# A second workstation can connect with the selected profile and matching ID.
+mkdir second
+cp -R settings profiles *.sh backend.tf.example second/
+cp profiles/standard.json second/deployment.json
+sed 's/other-playground-sandbox/demo-playground-sandbox/g; s/dev-eus-002/dev-eus-001/g' sample > second/sample
+network=vnet-aiops-dev-eus-001 bash second/shared-state.sh connect "$account"
+grep -q 'key=dev/aiops/eus/001/network/terraform.tfstate' second/calls
+grep -q '^plan ' second/calls
+jq '.instance_number="000"' profiles/standard.json > second/deployment.json
+if (cd second && bash profile.sh); then exit 1; fi
 echo 'Shared backend shell tests passed.'

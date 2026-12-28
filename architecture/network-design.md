@@ -2,6 +2,8 @@
 
 [Deployment runbook](../runbooks/new-environment.md) · [Terraform configuration](../terraform/main.tf) · [Naming and tags](../standards/operations.md)
 
+The table records the original CLI and Terraform deployments. A [new Terraform sandbox](../runbooks/deployment-profiles.md) uses instance `001` in an empty group, the same subnet layout as the Terraform column and the selected profile’s address space. The original Terraform deployment keeps `002`.
+
 The lab separates a management area, an application tier and a data tier. A larger range is reserved for a future Kubernetes exercise. A fifth subnet keeps recovery experiments separate. All five belong to one East US virtual network (VNet). No connection between the two lab VNets is configured.
 
 | Property | Earlier Azure CLI exercise | Terraform exercise |

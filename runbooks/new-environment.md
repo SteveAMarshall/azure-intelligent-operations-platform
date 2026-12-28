@@ -10,9 +10,9 @@ You will create an empty network in East US, check what Azure built and learn ho
 | --- | --- |
 | First visit or your previous sandbox expired | [1. Start a sandbox](#1-start-a-sandbox) |
 | Azure portal already open for a fresh sandbox | [2. Open Bash](#2-open-bash) |
-| You already built network 002 in this session | Keep the original terminal and directory. [7. Verify the result](#7-verify-the-result) |
+| You already built the Terraform network in this session | Keep the original terminal and directory. [7. Verify the result](#7-verify-the-result) |
 | You already have storage or want to move local state | [Shared state guide](shared-state.md) |
-| You lost the terminal, or network 002 exists without its state file | [Recovery](#recovery) |
+| You lost the terminal, or the Terraform network exists without its state file | [Recovery](#recovery) |
 | You have an employer or personal subscription | Stop. See [Working outside the training sandbox](../standards/operations.md#working-outside-the-training-sandbox). |
 
 **Two clocks matter.** Pluralsight normally deletes the sandbox after four hours. The timer in your account is authoritative. Azure Cloud Shell can lose its temporary files sooner if it restarts or disconnects. Closing the terminal does not delete the network. Keep the same shell open through cleanup. If time is short, finish at the plan review.
@@ -100,10 +100,10 @@ select_training_group || echo "STOP: check the subscription and resource group."
 Continue only if **Selected group** matches the portal. Look for an earlier deployment.
 
 ~~~bash
-az resource list -g "$TF_VAR_resource_group_name" --query "[?ends_with(name, '-dev-eus-002')].{Name:name,Type:type}" -o table
+az resource list -g "$TF_VAR_resource_group_name" --query "[?type=='Microsoft.Network/virtualNetworks' || type=='Microsoft.Network/networkSecurityGroups' || starts_with(name, 'staiopstf')].{Name:name,Type:type}" -o table
 ~~~
 
-An empty result with no errors is expected for a fresh lab. If you see any matching resources, go to [Recovery](#recovery). The original CLI network ending in `001` can coexist with this exercise.
+An empty result with no errors is expected for a fresh lab. If you see any matching resources, go to [Recovery](#recovery). Use a separate empty sandbox for this run. A fresh Terraform network now uses the same name as the original CLI network.
 
 ## 4. Download the code
 
@@ -117,12 +117,12 @@ git status &&
 git branch --show-current
 ~~~
 
-Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-002` to an unused folder name for later runs.
+Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-003` to an unused folder name for later runs.
 
 ~~~bash
 git pull --ff-only origin lab/terraform-network &&
 git log -1 --oneline &&
-LAB="$HOME/Projects/aiops-sandbox-002" &&
+LAB="$HOME/Projects/aiops-sandbox-003" &&
 git worktree add --detach "$LAB" HEAD &&
 cd "$LAB/terraform" &&
 pwd && ls -la
@@ -145,7 +145,7 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 
 ## 5. Preview the changes
 
-**Fresh sandbox only.** Start with no storage account for this project and no network 002. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
+**Fresh sandbox only.** This walkthrough uses the standard [deployment profile](deployment-profiles.md). Leave `deployment.json` absent for the script to select 001. Existing 002 worktrees retain their original settings and must skip this step. Start with no storage account for this project and no existing Terraform network. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
 
 ~~~bash
 jq --version && time bash start-sandbox.sh
@@ -174,7 +174,7 @@ Stop on an unexpected target, change, deletion or failed check. If all checks pa
 
 ### Automatic network preview
 
-Stay in the same terminal. The script continues automatically. Expect Terraform to configure the `azurerm` backend using container `tfstate` and key `dev/network/terraform.tfstate`. A fresh deployment should never ask to copy old state. Expect the network tests `network_baseline` and `reject_other_groups` to report **Success! 2 passed, 0 failed.** If any stage fails, stop and follow [recovery](shared-state.md#recovery).
+Stay in the same terminal. The script continues automatically. Expect Terraform to configure the `azurerm` backend using container `tfstate` and key `dev/aiops/eus/001/network/terraform.tfstate`. A fresh deployment should never ask to copy old state. Expect the network tests `network_baseline` and `reject_other_groups` to report **Success! 2 passed, 0 failed.** If any stage fails, stop and follow [recovery](shared-state.md#recovery).
 
 The script **stops after saving the network plan**. There is no second approval prompt inside the script. Record the elapsed time printed at the end. It includes your storage review time and excludes the network apply in step 6.
 
@@ -195,11 +195,11 @@ Look for **23 to add, 0 to change, 0 to destroy**. A plus sign means create. Che
 
 | Expected new objects | Count |
 | --- | ---: |
-| Virtual network `vnet-aiops-dev-eus-002`, East US, `10.20.0.0/16` | 1 |
+| Virtual network `vnet-aiops-dev-eus-001`, East US, `10.20.0.0/16` | 1 |
 | Subnets and network security groups (NSGs) | 5 + 5 |
 | Inbound rules and subnet-to-NSG associations | 8 + 4 |
 
-The existing group is read only. There should be no changes to `001`. Compare with the [network map](../architecture/network-design.md). If the plan shows changes, replacements or removals in a fresh lab, do not apply it.
+The existing group is read only. Only create resources in the assigned, previously empty group. Compare with the [network map](../architecture/network-design.md). If the plan shows changes, replacements or removals in a fresh lab, do not apply it.
 
 ## 6. Create the network
 
@@ -230,11 +230,12 @@ bash shared-state.sh verify
 Expect a nonempty state blob and **No changes. Your infrastructure matches the configuration.** Independently check the Azure configuration.
 
 ~~~bash
-az network vnet show -g "$TF_VAR_resource_group_name" -n vnet-aiops-dev-eus-002 --query '{Name:name,Status:provisioningState,ManagedBy:tags.ManagedBy,Tags:length(tags)}' -o table
-az network vnet subnet list -g "$TF_VAR_resource_group_name" --vnet-name vnet-aiops-dev-eus-002 --query '[].{Subnet:name,Range:addressPrefix,NSG:networkSecurityGroup.id}' -o table
+source ./profile.sh
+az network vnet show -g "$TF_VAR_resource_group_name" -n "$expected_vnet" --query '{Name:name,Status:provisioningState,ManagedBy:tags.ManagedBy,Tags:length(tags)}' -o table
+az network vnet subnet list -g "$TF_VAR_resource_group_name" --vnet-name "$expected_vnet" --query '[].{Subnet:name,Range:addressPrefix,NSG:networkSecurityGroup.id}' -o table
 ~~~
 
-Look for **Succeeded**, **Terraform**, ten tags and five subnets. Only `snet-aks` should have a blank NSG. In the portal, refresh the resource group, open the network ending in `002`, then **Subnets**. Nested rules and associations do not appear as 23 separate top-level resources. This verifies configuration. No running application exists to test connectivity.
+Look for **Succeeded**, **Terraform**, ten tags and five subnets. Only `snet-aks` should have a blank NSG. In the portal, refresh the resource group, open the network printed by the profile script, then **Subnets**. Nested rules and associations do not appear as 23 separate top-level resources. This verifies configuration. No running application exists to test connectivity.
 
 ## 8. Clean up when finished
 
@@ -272,7 +273,7 @@ To browse a copy without installing Git, open the [lab branch](https://github.co
 | Git says the directory exists | Inspect it with `ls -la ~/aiops-terraform-lab/terraform`. Only reuse it for the same sandbox. If it contains the matching state, run `cd ~/aiops-terraform-lab/terraform` and return to step 7. |
 | Provider download, validation or tests failed | Check internet access, the Terraform version and the first error. Fix the cause, then rerun step 5. Keep the committed lock file. |
 | Apply stopped partway or the plan is stale | Keep the state. Check `terraform state list`, compare with Azure and create a fresh plan in the same directory. The remaining count may be smaller. Review every change before proceeding. |
-| Network 002 exists but state is lost | If the blob survives, [connect to it](shared-state.md#connect-another-computer). If both copies are gone, stop. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
+| Terraform network exists but state is lost | If the blob survives, [connect to it](shared-state.md#connect-another-computer). If both copies are gone, stop. For a disposable lab, let the old sandbox expire and start fresh. If it must be preserved, have the owner recover state or import the existing resources before applying. |
 | Sandbox expired | Use a new private session and repeat from step 1. Never reuse the expired sandbox’s ID, credentials, plan or state. |
 | Terraform requests a group name or subscription | Cancel with Ctrl+C before starting an operation. Check step 3. Running the planning script alone does not export variables back to your terminal. |
 

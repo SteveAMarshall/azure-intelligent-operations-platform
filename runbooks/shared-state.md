@@ -4,12 +4,14 @@ Terraform reads its backend before it can create network resources. A [separate 
 
 ## Choose one path
 
-Use Azure Cloud Shell **Bash** and follow [steps 1–4](new-environment.md#1-start-a-sandbox) for the sandbox login, tools and clone. Run the commands below inside the repository's `terraform` directory. For reconnecting, expect to see network 002 during the inventory check. Use only the assigned playground subscription and group.
+Check [deployment profiles](deployment-profiles.md) first. A new start selects 001. Existing 002 worktrees use the original backend key without migration.
+
+Use Azure Cloud Shell **Bash** and follow [steps 1–4](new-environment.md#1-start-a-sandbox) for the sandbox login, tools and clone. Run the commands below inside the repository's `terraform` directory. For reconnecting, expect to see the selected network during the inventory check. Use only the assigned playground subscription and group.
 
 | Starting point | Action |
 | --- | --- |
 | New sandbox, including after expiration | Run `bash start-sandbox.sh` once. Follow [plan review and network deployment](new-environment.md#5-preview-the-changes). |
-| Network 002 already in Blob Storage | [Connect](#connect-another-computer) without creating storage or migrating again. |
+| Network already in Blob Storage | [Connect](#connect-another-computer) without creating storage or migrating again. |
 | Same checkout already connected | Run `bash shared-state.sh verify`. |
 | Completed network with local state only | [Migrate once](#migrate-existing-local-state) from the original directory. |
 
@@ -18,6 +20,7 @@ Use Azure Cloud Shell **Bash** and follow [steps 1–4](new-environment.md#1-sta
 The start script runs the following commands in order. Use them individually only for troubleshooting.
 
 ~~~bash
+test -f deployment.json || cp profiles/standard.json deployment.json
 bash shared-state.sh bootstrap
 bash shared-state.sh fresh
 bash plan.sh
@@ -35,14 +38,14 @@ From the network folder run `realpath ../bootstrap/terraform.tfstate` in Cloud S
 
 Use a clean checkout of the same branch. On a Mac open Terminal. Check `git --version`, `terraform version`, `az version` and `jq --version`. Install missing tools using [Git](https://git-scm.com/download/mac), [Terraform](https://developer.hashicorp.com/terraform/install), [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli-macos) and [jq](https://jqlang.org/download/), or use Cloud Shell. Sign in with `az login --use-device-code` using the temporary training identity in a private browser. Confirm the active account with `az account show --output table`. Never share device codes.
 
-If you already cloned the project, open its terraform directory. Otherwise use the [clone commands](new-environment.md#4-download-the-code). List the storage accounts, then replace ACCOUNT in the second command with the original storage name. The account can be the one created manually in the earlier lab.
+If you already cloned the project, open its terraform directory. Otherwise use the [clone commands](new-environment.md#4-download-the-code). Restore the [original profile](deployment-profiles.md#reconnect-or-recover) before connecting. List the storage accounts, then replace ACCOUNT in the second command with the original storage name. The account can be the one created manually in the earlier lab.
 
 ~~~bash
 az storage account list --query '[].{Name:name,Group:resourceGroup}' -o table
 bash shared-state.sh connect ACCOUNT
 ~~~
 
-Connect requires the existing network and nonempty `tfstate/dev/network/terraform.tfstate` blob. It initializes without migration, checks the VNet ID and managed count, displays blob metadata and runs a plan. Exit 0 means no changes, 1 indicates an error and 2 means review the proposed changes. No network changes are applied. A second computer never runs bootstrap or migration for this deployment.
+Connect requires the existing network and nonempty blob at the selected key in `tfstate`. It initializes without migration, checks the VNet ID and managed count, displays blob metadata and runs a plan. Exit 0 means no changes, 1 indicates an error and 2 means review the proposed changes. No network changes are applied. A second computer never runs bootstrap or migration for this deployment.
 
 ## Migrate existing local state
 
@@ -65,14 +68,15 @@ From the initialized network folder, confirm the original sandbox and check for 
 ~~~bash
 git status
 az group list --query '[].name' -o table
-az resource list --query "[?ends_with(name, '-dev-eus-002')].name" -o table
+az resource list --query "[?type=='Microsoft.Network/virtualNetworks' || type=='Microsoft.Network/networkSecurityGroups'].name" -o table
 ~~~
 
-Only for the same new sandbox with no network 002 resources, resume at planning.
+Only for the same new sandbox with no network resources, resume at planning.
 
 ~~~bash
 git fetch origin lab/terraform-network &&
 git merge --ff-only FETCH_HEAD &&
+terraform init -input=false -lockfile=readonly &&
 bash plan.sh
 ~~~
 
@@ -80,7 +84,7 @@ The helper checks the cached backend and, for a nonzero blob without a VNet, req
 
 ### Other recovery cases
 
-- After storage creation, if initialization failed, inspect the account, container and blob first. For an empty destination without network 002, use `bash shared-state.sh fresh ACCOUNT` then `bash plan.sh`. For an initialized checkout before the network apply, retry `bash plan.sh`. Never apply an old plan after a failure.
+- After storage creation, if initialization failed, inspect the account, container and blob first. For an empty destination without the selected network, use `bash shared-state.sh fresh ACCOUNT` then `bash plan.sh`. For an initialized checkout before the network apply, retry `bash plan.sh`. Never apply an old plan after a failure.
 - For access errors check the account and group. The identity needs storage management permissions for bootstrap and blob data access for state, typically Storage Blob Data Contributor. Stop if the sandbox restricts these. Do not switch to account keys.
 - For a busy lease, wait for the other writer. For partial deployments, mismatched IDs, missing state or a different cached backend, inspect the original directory and Azure blob versions before any further writes. Do not overwrite, force unlock or initialize a second empty deployment.
 - If bootstrap state is lost, recover its private copy before managing storage again. Existing network state can still be connected independently. For a replacement sandbox use a fresh checkout and start from step 1. Never restore a previous sandbox's state to a new group.

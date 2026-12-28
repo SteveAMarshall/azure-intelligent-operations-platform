@@ -7,6 +7,16 @@ variable "resource_group_name" {
   }
 }
 
+locals {
+  profile_dir = "${path.module}/../terraform"
+  selection   = "${local.profile_dir}/deployment.json"
+}
+
+module "settings" {
+  source = "../terraform/settings"
+  config = jsondecode(file(fileexists(local.selection) ? local.selection : "${local.profile_dir}/profiles/legacy.json"))
+}
+
 data "azurerm_resource_group" "sandbox" {
   name = var.resource_group_name
 }
@@ -14,7 +24,7 @@ data "azurerm_resource_group" "sandbox" {
 resource "azurerm_storage_account" "state" {
   name                            = "staiopstf${substr(sha256(lower(data.azurerm_resource_group.sandbox.id)), 0, 14)}"
   resource_group_name             = data.azurerm_resource_group.sandbox.name
-  location                        = "eastus"
+  location                        = module.settings.location
   account_tier                    = "Standard"
   account_replication_type        = "LRS"
   account_kind                    = "StorageV2"
@@ -22,7 +32,7 @@ resource "azurerm_storage_account" "state" {
   min_tls_version                 = "TLS1_2"
   allow_nested_items_to_be_public = false
   shared_access_key_enabled       = false
-  tags                            = merge(data.azurerm_resource_group.sandbox.tags, jsondecode(file("${path.module}/../terraform/tags.json")))
+  tags                            = merge(data.azurerm_resource_group.sandbox.tags, module.settings.tags)
 
   blob_properties {
     versioning_enabled = true

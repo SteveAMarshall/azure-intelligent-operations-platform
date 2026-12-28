@@ -4,6 +4,7 @@
 
 | File | Purpose |
 | --- | --- |
+| [settings](settings/main.tf) | [Deployment profiles](../runbooks/deployment-profiles.md) for existing 002 and fresh 001 worktrees |
 | [start-sandbox.sh](start-sandbox.sh) | Start with [storage](../bootstrap/main.tf), initialize shared state and preview the network |
 | [shared-state.sh](shared-state.sh) | [Migrate, connect or verify](../runbooks/shared-state.md) |
 | [main.tf](main.tf) | Existing group lookup, [ten tags](tags.json), subnet ranges, rules and associations |
@@ -28,7 +29,7 @@ terraform validate &&
 terraform test
 ~~~
 
-The first initialization needs internet access to download AzureRM. The two tests use a mock provider. They do not need an Azure login or the Azure CLI. Expect **2 passed, 0 failed**. For a live deployment use the shared state runbook. Run the same four Terraform checks in the sibling bootstrap directory to test storage. Run `bash tests/shared-state.sh` from this directory to check the helper with simulated commands and jq.
+The first initialization needs internet access to download AzureRM. The two tests use a mock provider. They do not need an Azure login or the Azure CLI. Expect **2 passed, 0 failed**. For a live deployment use the shared state runbook. Run the same four Terraform checks in the sibling bootstrap directory to test storage. Run `terraform -chdir=settings test` for the 11 profile checks and `bash tests/shared-state.sh` from this directory to check the helper with simulated commands and jq.
 
 ### Troubleshoot a provider checksum mismatch
 

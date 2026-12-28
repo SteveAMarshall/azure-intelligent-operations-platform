@@ -1,1 +1,4 @@
 *.tfplan
+
+# Per-worktree selection. Version reviewed examples under profiles/.
+/deployment.json

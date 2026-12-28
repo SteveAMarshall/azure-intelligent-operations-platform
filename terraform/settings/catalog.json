@@ -1,0 +1,4 @@
+{
+  "regions": {"eastus": "eus", "eastus2": "eus2", "southcentralus": "scus"},
+  "environments": {"dev": "Development", "qa": "QualityAssurance", "prod": "Production"}
+}

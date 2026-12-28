@@ -7,21 +7,25 @@ variable "resource_group_name" {
   }
 }
 
+locals {
+  profile_dir = path.module
+  selection   = "${local.profile_dir}/deployment.json"
+}
+
+module "settings" {
+  source = "./settings"
+  config = jsondecode(file(fileexists(local.selection) ? local.selection : "${local.profile_dir}/profiles/legacy.json"))
+}
+
 data "azurerm_resource_group" "sandbox" {
   name = var.resource_group_name
 }
 
 locals {
-  tags = tomap(jsondecode(file("${path.module}/tags.json")))
+  tags = module.settings.tags
   # Separate from the CLI exercise in 10.10.0.0/16.
-  network = "10.20.0.0/16"
-  subnets = {
-    management       = cidrsubnet(local.network, 8, 1)
-    application      = cidrsubnet(local.network, 8, 2)
-    data             = cidrsubnet(local.network, 8, 3)
-    aks              = cidrsubnet(local.network, 4, 1)
-    remediation-test = cidrsubnet(local.network, 8, 4)
-  }
+  network   = module.settings.address_space
+  subnets   = module.settings.subnets
   protected = setsubtract(toset(keys(local.subnets)), ["aks"])
   allowed = {
     Allow-Mgmt-SSH  = { src = "management", dst = "application", priority = 100, port = "22" }
@@ -32,8 +36,8 @@ locals {
 }
 
 resource "azurerm_virtual_network" "lab" {
-  name                = "vnet-aiops-dev-eus-002"
-  location            = "eastus"
+  name                = module.settings.vnet
+  location            = module.settings.location
   resource_group_name = data.azurerm_resource_group.sandbox.name
   address_space       = [local.network]
   tags                = local.tags
@@ -49,7 +53,7 @@ resource "azurerm_subnet" "lab" {
 
 resource "azurerm_network_security_group" "lab" {
   for_each            = local.subnets
-  name                = "nsg-${each.key}-dev-eus-002"
+  name                = module.settings.nsg_names[each.key]
   location            = azurerm_virtual_network.lab.location
   resource_group_name = data.azurerm_resource_group.sandbox.name
   tags                = local.tags

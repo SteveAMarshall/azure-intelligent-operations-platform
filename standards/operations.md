@@ -4,6 +4,8 @@
 
 ## Names and ownership
 
+The examples below describe the original 002 deployment. See [deployment profiles](../runbooks/deployment-profiles.md) for fresh 001 defaults, role-based NSG names and tag overrides.
+
 Use lowercase words separated by hyphens. The lab maintainer reviews proposed changes to names, tags and access rules. The owner and cost center below are training examples.
 
 | Resource | Pattern | Example |
@@ -35,8 +37,9 @@ The network and [storage bootstrap](../bootstrap/main.tf) read [tags.json](../te
 The CLI exercise uses `ManagedBy=AzureCLI`. A tag count alone cannot detect an incorrect value. Compare the full map when reviewing a change. In the same Bash session as the runbook, run these read-only commands.
 
 ~~~bash
-az network vnet show -g "$TF_VAR_resource_group_name" -n vnet-aiops-dev-eus-002 --query tags -o json
-az network nsg list -g "$TF_VAR_resource_group_name" --query "[?ends_with(name, '-dev-eus-002')].{Name:name,Tags:tags}" -o json
+source ./profile.sh
+az network vnet show -g "$TF_VAR_resource_group_name" -n "$expected_vnet" --query tags -o json
+az network nsg list -g "$TF_VAR_resource_group_name" --query "[?ends_with(name, '-$suffix')].{Name:name,Tags:tags}" -o json
 ~~~
 
 ## Changes, exceptions and evidence

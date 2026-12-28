@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 fail() { echo "STOP: $*" >&2; exit 1; }
 source ./sandbox.sh
 mode=${1:-help}
-key=dev/network/terraform.tfstate
+source ./profile.sh
 container=tfstate
 [[ ${TF_WORKSPACE:-default} == default ]] || fail "Use the default workspace."
 if [[ -f .terraform/environment ]]; then
@@ -52,9 +52,10 @@ if [[ $exists == true ]]; then
   size=$(az storage blob show "${blob[@]}" --query properties.contentLength -o tsv)
   [[ $size =~ ^[0-9]+$ ]] || fail "Cannot verify blob size."
 fi
-vnet=$(az network vnet list -g "$group" --query "[?name=='vnet-aiops-dev-eus-002'].name" -o tsv)
+vnet=$(az network vnet list -g "$group" --query "[?name=='$expected_vnet'].name" -o tsv)
+if [[ -n "$vnet" && "$vnet" != "$expected_vnet" ]]; then fail "Unexpected VNet."; fi
 check_state() {
-  jq -e --arg prefix "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$group/providers/Microsoft.Network/virtualNetworks/vnet-aiops-dev-eus-002" '
+  jq -e --arg prefix "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$group/providers/Microsoft.Network/virtualNetworks/$expected_vnet" '
     [.resources[] | select(.mode=="managed") | .instances[]] as $objects |
     ($objects | length)==23 and
     any($objects[]; (.attributes.id | ascii_downcase)==($prefix | ascii_downcase))
@@ -72,7 +73,8 @@ if [[ $mode != migrate && -s terraform.tfstate && ! -s "$metadata" ]]; then
 fi
 case "$mode" in
   fresh)
-    [[ $exists == false && -z $vnet ]] || fail "Existing network or state. Use connect or investigate." ;;
+    inventory=$(az resource list -g "$group" --query "[?type=='Microsoft.Network/virtualNetworks' || type=='Microsoft.Network/networkSecurityGroups'].name" -o tsv)
+    [[ $exists == false && -z $vnet && -z $inventory ]] || fail "Existing network or state. Use connect or investigate." ;;
   migrate)
     [[ $exists == false && -n $vnet && -s terraform.tfstate && ! -s "$metadata" ]] || fail "Need local state, existing network and empty destination."
     check_state < terraform.tfstate

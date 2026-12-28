@@ -10,6 +10,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | Assess a new SaaS environment before provisioning | [Subscription onboarding](runbooks/subscription-onboarding.md) |
 | Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
 | Create storage first, migrate local state or connect another Mac | [Shared Terraform state](runbooks/shared-state.md) |
+| Choose names, region, tags and network range, or preserve an existing 002 deployment | [Deployment profiles](runbooks/deployment-profiles.md) |
 | Understand the five subnets and eight security rules | [Network design](architecture/network-design.md) |
 | Look up a tag, naming convention or review requirement | [Operating standards](standards/operations.md) |
 | Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |

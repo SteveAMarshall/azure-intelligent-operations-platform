@@ -7,7 +7,11 @@ variables {
 run "network_baseline" {
   command = plan
   assert {
-    condition     = length(azurerm_subnet.lab) == 5 && azurerm_subnet.lab["aks"].address_prefixes[0] == "10.20.16.0/20" && azurerm_subnet.lab["remediation-test"].address_prefixes[0] == "10.20.4.0/24"
+    condition     = azurerm_virtual_network.lab.name == module.settings.vnet && alltrue([for tier, nsg in azurerm_network_security_group.lab : nsg.name == "nsg-${tier}-${module.settings.suffix}"])
+    error_message = "The network and NSGs must follow the selected profile."
+  }
+  assert {
+    condition     = length(azurerm_subnet.lab) == 5 && azurerm_subnet.lab["aks"].address_prefixes[0] == cidrsubnet(local.network, 4, 1) && azurerm_subnet.lab["remediation-test"].address_prefixes[0] == cidrsubnet(local.network, 8, 4)
     error_message = "Expected five subnets and dedicated AKS and test ranges."
   }
   assert {
@@ -20,10 +24,10 @@ run "network_baseline" {
   }
   assert {
     condition = toset([for r in azurerm_network_security_rule.allow : join(" ", [r.source_address_prefix, r.destination_address_prefix, r.protocol, r.destination_port_range, r.access, r.direction])]) == toset([
-      "10.20.1.0/24 10.20.2.0/24 Tcp 22 Allow Inbound",
-      "10.20.16.0/20 10.20.2.0/24 Tcp 443 Allow Inbound",
-      "10.20.2.0/24 10.20.3.0/24 Tcp 1433 Allow Inbound",
-      "10.20.16.0/20 10.20.3.0/24 Tcp 1433 Allow Inbound"
+      "${cidrsubnet(local.network, 8, 1)} ${cidrsubnet(local.network, 8, 2)} Tcp 22 Allow Inbound",
+      "${cidrsubnet(local.network, 4, 1)} ${cidrsubnet(local.network, 8, 2)} Tcp 443 Allow Inbound",
+      "${cidrsubnet(local.network, 8, 2)} ${cidrsubnet(local.network, 8, 3)} Tcp 1433 Allow Inbound",
+      "${cidrsubnet(local.network, 4, 1)} ${cidrsubnet(local.network, 8, 3)} Tcp 1433 Allow Inbound"
     ])
     error_message = "The four allowed paths must match the lab."
   }

@@ -41,20 +41,21 @@ If your plan has no Azure sandbox, ask the plan administrator about access. Do n
 
 **Use the Azure portal in your browser. Leave Mac Terminal and the VS Code terminal closed for this walkthrough.**
 
-Click the **Cloud Shell** terminal icon (`>_`) in the Azure portal’s top bar. Choose **Bash**. If asked about storage, select **No storage account required**, choose **P6-Real Hands-On Labs** and click **Apply**. This button starts the terminal. A later Terraform command creates the network.
+Click the **Cloud Shell** terminal icon (`>_`) in the Azure portal’s top bar. Choose **Bash**. If asked about storage, select **No storage account required**, choose the subscription assigned in step 1 (the number can vary) and click **Apply**. This button starts the terminal. A later Terraform command creates the network.
 
 Wait for a prompt ending in `$`. If it starts with `PS`, switch to Bash using the shell selector. Copy one code block at a time using GitHub’s copy button. Paste into the terminal, press Enter and wait for the prompt to return. Do not type the prompt itself. Stop on an error.
 
 ~~~bash
 echo "$BASH_VERSION"
 git --version
+jq --version
 az version
 terraform version
 az account show --query '{Subscription:name,State:state}' -o table
 az group list --query '[].{Group:name,Location:location}' -o table
 ~~~
 
-**Check:** Bash prints a version. Git downloads the code, Azure CLI (`az`) talks to Azure, and Terraform builds the network. Use Terraform 1.7 or later in the 1.x series. The subscription must be **P6-Real Hands-On Labs**, state **Enabled**, with exactly one matching playground group. Compare it to the portal. If anything differs, stop and see [Recovery](#recovery).
+**Check:** Bash prints a version. Git downloads the code, Azure CLI (`az`) talks to Azure, and Terraform builds the network. Use Terraform 1.7 or later in the 1.x series. The subscription name must start with `P` and one or more digits followed by `-Real Hands-On Labs`. Both `P6-Real Hands-On Labs` and `P8-Real Hands-On Labs` fit. Expect **Enabled** with exactly one matching playground group. Compare it to the portal. If anything differs, stop and see [Recovery](#recovery).
 
 When you see the prompt again (for example, `cloud [ ~ ]$`), continue to [step 3](#3-select-the-target) in that same window.
 
@@ -62,19 +63,22 @@ When you see the prompt again (for example, `cloud [ ~ ]$`), continue to [step 3
 
 **Azure Cloud Shell (Bash) · Same session as step 2**
 
-This block reads the current subscription and group. It saves the selection in this Bash session so each Terraform command uses the same target. No IDs need to be typed. The checks prevent an old selection from carrying over if discovery fails.
+The pool number can change each time you start a sandbox. Never switch to a previous pool just to match an example. The name pattern is a preliminary check. Compare the subscription and exact resource group with the current portal assignment. This block reads the current subscription and group. It saves the selection in this Bash session so each Terraform command uses the same target. No IDs need to be typed. The checks prevent an old selection from carrying over if discovery fails.
 
 ~~~bash
 select_training_group() {
   unset ARM_SUBSCRIPTION_ID TF_VAR_resource_group_name
-  local subscription group
-  [[ "$(az account show --query name -o tsv)" == "P6-Real Hands-On Labs" ]] || return 1
-  subscription=$(az account show --query id -o tsv) || return 1
+  local subscription group selection name pattern='^P[0-9]+-Real Hands-On Labs$'
+  selection=$(az account show --query '{name:name,state:state,id:id}' -o json) || return 1
+  name=$(jq -er '.name' <<< "$selection") || return 1
+  [[ "$name" =~ $pattern && $(jq -r '.state' <<< "$selection") == Enabled ]] || return 1
+  subscription=$(jq -er '.id' <<< "$selection") || return 1
   [[ -n "$subscription" ]] || return 1
   group=$(az group list --subscription "$subscription" --query "[?ends_with(name, '-playground-sandbox')].name" -o tsv) || return 1
   [[ "$group" == *-playground-sandbox && "$group" != *$'\n'* ]] || return 1
   export ARM_SUBSCRIPTION_ID="$subscription"
   export TF_VAR_resource_group_name="$group"
+  echo "Selected subscription: $name"
   echo "Selected group: $group"
 }
 select_training_group || echo "STOP: check the subscription and resource group."

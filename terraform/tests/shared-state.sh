@@ -7,6 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 cp -R settings profiles "$tmp/"
 cp profile.sh plan.sh start-sandbox.sh shared-state.sh sandbox.sh backend.tf.example "$tmp/"
 cd "$tmp"
+unset ARM_SUBSCRIPTION_ID TF_VAR_resource_group_name sub mock_status mock_group
 export HOME="$tmp" PATH="$tmp:$PATH"
 export account=staiopstf1234567890 group=demo-playground-sandbox
 export network=vnet-aiops-dev-eus-002 present=true
@@ -19,9 +20,9 @@ case "$*" in
     echo "TOKEN_MUST_NOT_APPEAR"
     exit "${token_exit:-0}" ;;
   "storage container exists"*) echo false ;;
-  "account show --query name"*) echo "${sub:-P6-Real Hands-On Labs}" ;;
-  "account show --query id"*) echo sub ;;
-  "group list"*) echo demo-playground-sandbox ;;
+  "account show --query {name:name,state:state,id:id} -o json")
+    jq -n --arg n "${sub:-P6-Real Hands-On Labs}" --arg s "${mock_status:-Enabled}" '{name:$n,state:$s,id:"sub"}' ;;
+  "group list"*) echo "${mock_group-demo-playground-sandbox}" ;;
   "storage account show"*) echo "$account" ;;
   "storage blob exists"*) echo "$present" ;;
   "network vnet list"*) echo "$network" ;;
@@ -59,8 +60,19 @@ reject() {
   [[ ! -s calls ]]
 }
 if sub=Other bash start-sandbox.sh > mismatch.log 2>&1; then exit 1; fi
-grep -Fq 'Expected "P6-Real Hands-On Labs". Azure CLI returned "Other".' mismatch.log
+grep -Fq 'Azure CLI returned "Other" (Enabled).' mismatch.log
 [[ ! -e deployment.json && ! -s calls ]]
+for pool in P6 P8 P123; do
+  sub="$pool-Real Hands-On Labs" bash sandbox.sh
+done
+for bad in 'P-Real Hands-On Labs' 'P8-Real Hands-On Labs extra' 'Other P8-Real Hands-On Labs' 'PX-Real Hands-On Labs'; do
+  sub="$bad" reject connect
+done
+mock_status=Disabled reject connect
+mock_group='' reject connect
+mock_group=$'a-playground-sandbox\nb-playground-sandbox' reject connect
+ARM_SUBSCRIPTION_ID=previous reject connect
+TF_VAR_resource_group_name=old-playground-sandbox reject connect
 sub=Other reject connect
 reject fresh
 present=false reject connect
@@ -95,7 +107,7 @@ grep -q 'tainted' partial
 if grep -Eq 'TOKEN_MUST_NOT_APPEAR|SECRET_VALUE' failed-login inspection partial; then exit 1; fi
 [[ ! -e lab/bootstrap/calls && ! -e lab/terraform/calls ]]
 rm lab/bootstrap/terraform.tfstate
-network='' present=false bash lab/terraform/start-sandbox.sh
+sub='P8-Real Hands-On Labs' network='' present=false bash lab/terraform/start-sandbox.sh
 grep -q 'key=dev/aiops/eus/001/network/terraform.tfstate' lab/terraform/calls
 cp profiles/qa.json lab/terraform/deployment.json
 if network='' present=false bash lab/terraform/plan.sh; then exit 1; fi

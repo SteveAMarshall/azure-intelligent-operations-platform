@@ -15,7 +15,7 @@ include "policies";
         elif (.scope|test("^/subscriptions/[^/]+$";"i")) then "subscription" else "other" end)}] }
     end)
 }
-| if any(.recent_failures[], .investigations[].timeline[]; .class=="watcher_read_denied") then
+| if any(.failure_classes[]; .class=="watcher_read_denied") then
     .current_user_rbac.interpretation = (
       if (.current_user_rbac.assignments|length)>0 and all(.current_user_rbac.assignments[]; .scope=="sandbox_group")
       then "Only sandbox group assignments visible. Check for a separate NetworkWatcherRG or policy override."

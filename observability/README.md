@@ -23,17 +23,29 @@ bash sandbox.sh
 
 Compare the printed subscription and group with the lab portal. Stop on any mismatch. A new lab may reuse a subscription with a different group. For expired credentials follow the [sign-in instructions](../runbooks/new-environment.md). Do not redeploy to investigate missing logs.
 
-## 2. Check the time window
+## 2. Pick a report
+
+Start in Cloud Shell Bash in the network `terraform` directory. For a quick review of the past four hours, run this command.
 
 ```bash
-bash ../observability/activity.sh
+bash ../observability/activity.sh 4h --diagnose --format summary
 ```
 
-Expect the selected sandbox on stderr and one JSON report on stdout. The default window is one hour. Use whole hours from `1h` through `24h`. If the deployment was earlier, expand the window and add diagnostics.
+Check the selected sandbox printed separately on stderr. Read the event counts, any coverage warning and each suggested action. The summary shows the five latest warnings and up to five compliance records and five role assignments. A failed read can leave Network Watcher availability unknown even if other checks succeeded. A clean activity log alone cannot establish service health.
+
+To investigate, run the detailed view. It lists operation counts, ordered timelines for correlation IDs with a warning or failure, and individual findings without a correlation ID. Compare the policy names within each timeline.
 
 ```bash
-bash ../observability/activity.sh 4h --diagnose
+bash ../observability/activity.sh 4h --diagnose --format detailed
 ```
+
+For automation, request JSON. The example below selects the failure counts and actions. Existing commands without `--format` still produce JSON. The new fields are `failure_classes` and `ungrouped_findings`.
+
+```bash
+bash ../observability/activity.sh 4h --diagnose --format json | jq '.failure_classes'
+```
+
+Use whole hours from `1h` through `24h` (default `1h`). Omit `--diagnose` to skip current compliance, user roles and extra policy name lookups. Keep `--format` last. Each run queries Azure again. A rolling window may change between runs.
 
 To reproduce an investigation, substitute your actual UTC interval in this example. The end must follow the start.
 

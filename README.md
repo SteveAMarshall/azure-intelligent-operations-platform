@@ -8,6 +8,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | --- | --- |
 | Prioritize findings and compare sandbox and production scenarios | [Severity and response guide](observability/README.md#prioritize-the-findings) |
 | Detect a missing subnet security group and practice recovery without Azure writes | [Subnet drift exercise](observability/drift.md) |
+| Rehearse approved NSG recovery in a disposable sandbox | [Recovery runbook](runbooks/nsg-recovery.md) · [Safety design](architecture/nsg-recovery.md) |
 | Read a short Azure activity summary, inspect timelines or export JSON | [Activity Log exercise](observability/README.md) |
 | Review environment-specific access and negative tests | [Permission matrix](architecture/identity-and-access.md) · [Terraform exercise](governance/README.md#test-environment-isolation) |
 | Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |

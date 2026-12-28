@@ -67,3 +67,5 @@ After approved recovery, run the LIVE check again, confirm a clean Terraform pla
 ## Offline verification
 
 From the repository root run `bash observability/test-drift.sh`. Expect `Read-only subnet drift tests passed.` The tests use synthetic networks and a CLI stub. GitHub Actions runs them through `observability/test.sh`.
+
+After a clean simulation and an independent live match, the optional [controlled recovery exercise](../runbooks/nsg-recovery.md) introduces a real, temporary change to the standard sandbox only. Start with its read-only preflight.

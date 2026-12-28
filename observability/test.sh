@@ -90,4 +90,8 @@ grep -q '12 noncompliant records' "$tmp/capped"
 grep -q 'Incomplete coverage' "$tmp/capped"
 jq -L . -e -f priority-test.jq "$tmp/report" >/dev/null
 bash test-drift.sh
+python3 -B test_recovery.py
 echo "Activity report and priority tests passed."
+printf '%s\n' '{"mode":"run","verified_success":true}' '{"mode":"run","verified_success":false}' \
+  '{"mode":"repair","verified_success":true}' '{"mode":"check"}' |
+  jq -s -f recovery-stats.jq | jq -e '.verified_success_percent==50 and .verified_manual_repairs==1' >/dev/null

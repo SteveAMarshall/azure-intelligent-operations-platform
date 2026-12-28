@@ -80,7 +80,7 @@ select_training_group() {
 select_training_group || echo "STOP: check the subscription and resource group."
 ~~~
 
-Continue only if **Selected group** matches the portal. Look for an earlier deployment.
+If the check fails, [diagnose the subscription](#subscription-mismatch) before continuing. Continue only if **Selected group** matches the portal. Look for an earlier deployment.
 
 ~~~bash
 az resource list -g "$TF_VAR_resource_group_name" --query "[?type=='Microsoft.Network/virtualNetworks' || type=='Microsoft.Network/networkSecurityGroups' || starts_with(name, 'staiopstf')].{Name:name,Type:type}" -o table
@@ -313,6 +313,17 @@ For reading and editing on a Mac, download [Visual Studio Code](https://code.vis
 To browse a copy without installing Git, open the [lab branch](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/tree/lab/terraform-network), choose **Code → Download ZIP**, extract it, then choose **File → Open Folder** in VS Code and select the extracted directory. Open `terraform/main.tf`. The extension helps edit code. Local edits stay on the laptop. Continue running the lab in Cloud Shell using the reviewed GitHub branch.
 
 ## Recovery
+
+### Subscription mismatch
+
+If step 3 fails or step 5 says `unexpected subscription` or `Expected "P6-Real Hands-On Labs"`, stay in the same Cloud Shell session. The startup guard ran before Terraform. Check the active selection and available subscriptions without switching anything.
+
+~~~bash
+az account show --query '{Name:name,State:state}' -o json
+az account list --query '[].{Name:name,Active:isDefault,State:state}' -o table
+~~~
+
+Compare the active name and subscription ID privately with the current sandbox resource group in the portal. If the portal confirms **P6-Real Hands-On Labs** and the CLI selected a different subscription, select only the confirmed lab ID with `az account set --subscription "<lab-subscription-id>"` after replacing the placeholder. Repeat [step 3](#3-select-the-target) and confirm the exact group before retrying step 5. Keep the current clone. If the sandbox itself uses another name, stop and report that name for review. Do not select an older lab or edit the guard to make the check pass.
 
 ### Resume an interrupted step 5
 

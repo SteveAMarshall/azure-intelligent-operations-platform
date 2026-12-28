@@ -58,6 +58,9 @@ reject() {
   fi
   [[ ! -s calls ]]
 }
+if sub=Other bash start-sandbox.sh > mismatch.log 2>&1; then exit 1; fi
+grep -Fq 'Expected "P6-Real Hands-On Labs". Azure CLI returned "Other".' mismatch.log
+[[ ! -e deployment.json && ! -s calls ]]
 sub=Other reject connect
 reject fresh
 present=false reject connect

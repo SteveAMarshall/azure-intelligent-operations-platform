@@ -1,6 +1,10 @@
 # Shared Bash guard for both Terraform roots.
 subscription=$(az account show --query name -o tsv)
-[[ "$subscription" == "P6-Real Hands-On Labs" ]] || { echo "Stop: unexpected subscription."; exit 1; }
+if [[ "$subscription" != "P6-Real Hands-On Labs" ]]; then
+  printf 'STOP: Expected "P6-Real Hands-On Labs". Azure CLI returned "%s".\n' "$subscription" >&2
+  echo "Compare the active subscription with the sandbox portal. See runbooks/new-environment.md, Subscription mismatch. No deployment started." >&2
+  exit 1
+fi
 export ARM_SUBSCRIPTION_ID
 ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 [[ -n "$ARM_SUBSCRIPTION_ID" ]]

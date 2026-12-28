@@ -2,10 +2,11 @@
 
 **[Start here · Build your first Azure network in a browser](runbooks/new-environment.md)**
 
-This project explores how cloud teams can prevent configuration errors, detect drift and verify repairs. The two exercises are independent. New users can start with Lab 02.
+This project explores how cloud teams can prevent configuration errors, detect drift and verify repairs. The exercises can be run independently. New users can start with Lab 02.
 
 | I want to… | Open |
 | --- | --- |
+| Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |
 | Review the proposed multi-product Azure architecture | [Enterprise landing zone](architecture/enterprise-landing-zone.md) |
 | Assess a new SaaS environment before provisioning | [Subscription onboarding](runbooks/subscription-onboarding.md) |
 | Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
@@ -32,6 +33,10 @@ The four commands totaled **7m 35.366s**, including time at the storage approval
 Terraform acquired and released the state lock during apply and verification. The final plan checked network configuration. Storage drift, simultaneous writers and application connectivity were outside this check.
 
 In an earlier sandbox, a manual migration to Blob Storage preserved all 23 network objects and a second workstation reported no changes. The original CLI network remained separate.
+
+### Profile compatibility check
+
+At [ccba4e8](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/commit/ccba4e8c526dc9bdb2c945a0610543dfcd546638c0378b235724b9a537eb0172), the Mac passed 11 profile tests, the simulated backend suite, Terraform validation and two network tests. The live network plan refreshed all 23 managed objects using the existing `vnet-aiops-dev-eus-002` and `dev/network/terraform.tfstate`. Terraform reported no changes and released the lock. No apply was needed. This check covered the existing network. The new 001 profile and refactored storage configuration still need live validation.
 
 ## Lab 01 · Repair a missing network security group association
 

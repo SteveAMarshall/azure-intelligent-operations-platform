@@ -1,20 +1,79 @@
-# Inspect Azure deployment events
+# Investigate Azure activity and policy findings
 
-Use this optional exercise after [step 7](../runbooks/new-environment.md#7-verify-the-result) and before cleanup in a checkout containing this folder. Start in the same Cloud Shell Bash session, in the network `terraform` directory. No new Azure resources are needed.
+After [deployment verification](../runbooks/new-environment.md#7-verify-the-result), use Azure Cloud Shell **Bash** in the active Pluralsight lab. This exercise only reads Azure. It needs Azure CLI, Bash and jq. It does not need Terraform state, a backend connection or a new deployment.
 
-~~~bash
+## 1. Confirm the sandbox
+
+In your existing checkout, open the network `terraform` directory. If Cloud Shell restarted and the checkout disappeared, use this block to get a fresh copy of main after the changes merge.
+
+```bash
+OBS_DIR=$(mktemp -d "$HOME/aiops-monitoring.XXXXXXXX") &&
+git clone --branch main --single-branch \
+  https://github.com/SteveAMarshall/azure-intelligent-operations-platform.git "$OBS_DIR" &&
+cd "$OBS_DIR/terraform"
+```
+
+Run the following from `terraform` in either checkout.
+
+```bash
+pwd
+az account show --query '{Name:name,State:state}' -o table
+bash sandbox.sh
+```
+
+Compare the printed subscription and group with the lab portal. Stop on any mismatch. A new lab may reuse a subscription with a different group. For expired credentials follow the [sign-in instructions](../runbooks/new-environment.md). Do not redeploy to investigate missing logs.
+
+## 2. Check the time window
+
+```bash
 bash ../observability/activity.sh
-~~~
+```
 
-The script verifies the assigned sandbox, then reads the last hour of [Azure Monitor Activity Log events](https://learn.microsoft.com/en-us/cli/azure/monitor/activity-log#az-monitor-activity-log-list) in that resource group. It counts Microsoft.Network and Microsoft.Storage events by operation and status. It lists up to five recent failure timestamps and operation names. It excludes caller identities and raw event details from the JSON. The target selection prints separately to the terminal.
+Expect the selected sandbox on stderr and one JSON report on stdout. The default window is one hour. Use whole hours from `1h` through `24h`. If the deployment was earlier, expand the window and add diagnostics.
 
-- **failed_events above zero** — Open the group's Activity log in the portal and filter by the operation and UTC time. Inspect the failure and look for a later successful attempt before taking action. A historical failure can outlive the incident.
-- **relevant_events equals zero** — No matching events were returned. Check the time window, group and ingestion delay. This does not prove service availability.
-- **possibly_truncated is true** — The query reached 1,000 events. The summary may be incomplete.
-- **Nonzero exit** — Check your session, Activity Log access and CLI error. Do not report an empty success on a read failure.
+```bash
+bash ../observability/activity.sh 4h --diagnose
+```
 
-Counts are events, not distinct resources. One request can produce multiple events. Use Terraform verification for drift. Customer file transfers still need an end-to-end check.
+To reproduce an investigation, substitute your actual UTC interval in this example. The end must follow the start.
 
-## Offline test
+```bash
+bash ../observability/activity.sh --from 2026-12-28T18:00:00Z --to 2026-12-28T18:30:00Z --diagnose
+```
 
-From the repository root run `bash observability/test.sh`. The local CLI stub covers a mixed response, omitted caller details, no events, denied access and the result cap. No sign-in is needed.
+## 3. Read the evidence
+
+| Field | What to check |
+| --- | --- |
+| `coverage` | `empty` means Azure returned zero events. `no_matching_events` means none matched Network, Storage or Policy. Check the group, UTC window and ingestion delay. |
+| `possibly_truncated` | At 1,000 returned events, retry shorter intervals before drawing conclusions. |
+| `by_operation` | One operation can emit Started, Accepted and Succeeded. Counts represent events. |
+| `recent_failures` and `recent_warnings` | Up to five each. A successful audit may still carry a warning. Check the class and suggested action. |
+| `investigations` | Related events ordered by UTC for each correlation ID with a failure or warning. Missing IDs stay ungrouped. Compare policy IDs before interpreting a later success. |
+| `latest_compliance` | Diagnostics query the latest noncompliant policy records, regardless of the Activity Log interval. An empty list cannot establish full compliance. |
+| `current_user_rbac` | Diagnostics list the signed-in user's visible roles at the sandbox group, including inherited and group assignments. This user can differ from the historical caller. Role names and scopes alone cannot prove effective permissions. |
+
+A failed Activity Log read or sandbox check stops the script. Optional policy or role reads may show `unavailable` if access is restricted. Check stderr with the lab administrator. A successful script exit means the report ran, even if it contains failures.
+
+Four observed built-ins have local labels. Diagnostics try Azure for up to ten more unique policy GUIDs. Unknown names remain null. The report classifies provider errors without copying free-form messages, caller IDs or raw events. Treat resource names, role names, policy labels, correlation IDs and terminal diagnostics as internal. Keep them out of public issues.
+
+## 4. Work through the Network Watcher example
+
+In the lab a VNet audit failed while reading Network Watcher. A different policy logged a warning under the same correlation ID seconds later. A later success did not establish recovery.
+
+1. For `watcher_read_denied`, find the failed event in the Azure portal under the resource group's Activity log. Match UTC, correlation ID and definition ID. Inspect `properties.errorMessage` locally. The policy array may be JSON encoded inside a string.
+2. Check the [Network Watcher definition](https://github.com/Azure/azure-policy/blob/master/built-in-policies/policyDefinitions/Network/NetworkWatcher_Enabled_Audit.json) and the assignment's resource group override. The default target is `NetworkWatcherRG`. A role assigned only to the playground group cannot grant reads in that other group.
+3. For a visible role named Starkiller, inspect the management operations with the following read-only command. Substitute the actual role name if different.
+
+```bash
+az role definition list --name Starkiller \
+  --query '[].permissions[].{Allowed:actions,Excluded:notActions}' -o json
+```
+
+Look for `Microsoft.Network/networkWatchers/read` or a matching wildcard and check exclusions. Ask the sandbox owner to verify the original caller and target scope. Record availability as unknown until verified. Leave RBAC and network settings unchanged.
+
+For storage findings, review Private Link, DNS, firewall rules and the access paths from Cloud Shell and the operator workstation before proposing any restrictions. Losing access to the Terraform backend could interrupt future operations. Verify Terraform drift and customer transfers separately.
+
+## Offline tests
+
+From the repository root run `bash observability/test.sh`. Expect `Activity report tests passed.` The existing GitHub Actions validation job runs these simulated CLI cases without Azure credentials.

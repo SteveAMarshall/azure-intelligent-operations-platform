@@ -31,7 +31,7 @@ Start in Cloud Shell Bash in the network `terraform` directory. For a quick revi
 bash ../observability/activity.sh 4h --diagnose --format summary
 ```
 
-Check the selected sandbox printed separately on stderr. Read the event counts, any coverage warning and each suggested action. The summary shows the five latest warnings and up to five compliance records and five role assignments. A failed read can leave Network Watcher availability unknown even if other checks succeeded. A clean activity log alone cannot establish service health.
+Check the selected sandbox printed separately on stderr. Read the event counts, any coverage warning and each suggested action. The summary shows up to five prioritized actions and five role assignments. A failed read can leave Network Watcher availability unknown even if other checks succeeded. A clean activity log alone cannot establish service health.
 
 To investigate, run the detailed view. It lists operation counts, ordered timelines for correlation IDs with a warning or failure, and individual findings without a correlation ID. Compare the policy names within each timeline.
 
@@ -69,6 +69,41 @@ A failed Activity Log read or sandbox check stops the script. Optional policy or
 
 Four observed built-ins have local labels. Diagnostics try Azure for up to ten more unique policy GUIDs. Unknown names remain null. The report classifies provider errors without copying free-form messages, caller IDs or raw events. Treat resource names, role names, policy labels, correlation IDs and terminal diagnostics as internal. Keep them out of public issues.
 
+## Prioritize the findings
+
+In the network `terraform` directory, run the summary first. To see every priority and suggested action in JSON, use the second command.
+
+```bash
+bash ../observability/activity.sh 4h --diagnose --format summary
+bash ../observability/activity.sh 4h --diagnose | jq '.triage'
+```
+
+Start at the top of the queue. The ordering below is a suggested lab policy. No command pages anyone, changes access or attempts repairs. The live script always selects the sandbox rules and reports service impact as unknown. An Activity Log error alone cannot establish a customer outage.
+
+| Order | Evidence | Operator response |
+| --- | --- | --- |
+| SEV1 | Independently confirmed widespread outage, offline scenario only | Escalate immediately to incident command |
+| SEV2 | Independently confirmed significant degradation, offline scenario only | Engage on-call urgently |
+| SEV3 | Latest noncompliant policy record or a production monitoring access gap for Network Watcher | Schedule review in the lab. Promptly review production risks with the owner |
+| REVIEW | Unconfirmed warning, other failed operation or incomplete evidence | Verify the current condition before choosing a severity |
+| SEV4 | Sandbox Network Watcher read denied | Check the original caller's scope and policy target |
+| INFO | Success observed without other queued findings | Record the observation and verify service health separately |
+
+For example, two current storage policy findings produce two SEV3 entries. Historical warnings matching those same resource names and policy IDs stay in the evidence without adding duplicate actions. A DDoS warning without a matching current finding stays under REVIEW. The sandbox Network Watcher denial appears as SEV4. The same correlation ID can cover several policy checks.
+
+The queue groups repeated observations by severity, source, short resource name, policy ID, title and action. Check the original resource IDs in Azure before acting, especially for same-named child resources. Use detailed mode for timelines and the original event counts. If a query was unavailable or truncated, address the coverage gap before drawing conclusions.
+
+### Compare production rules offline
+
+From the same directory, pipe a lab report into the rules locally. Only the first command in the pipeline reads Azure, using the existing sandbox guard. The second applies production priorities to that report in memory. It cannot select a production subscription.
+
+```bash
+bash ../observability/activity.sh 4h --diagnose |
+  jq -L ../observability 'include "priority"; prioritize("production"; null) | .triage'
+```
+
+If the same Network Watcher denial is present, it rises to SEV3. The [offline tests](priority-test.jq) also demonstrate simulated SEV1 and SEV2 inputs. They require a recognized impact kind, an explicit confirmation and a nonblank evidence reference. The rules do not verify the referenced evidence. No live service-impact feed is connected.
+
 ## 4. Work through the Network Watcher example
 
 In the lab a VNet audit failed while reading Network Watcher. A different policy logged a warning under the same correlation ID seconds later. A later success did not establish recovery.
@@ -88,4 +123,4 @@ For storage findings, review Private Link, DNS, firewall rules and the access pa
 
 ## Offline tests
 
-From the repository root run `bash observability/test.sh`. Expect `Activity report tests passed.` The existing GitHub Actions validation job runs these simulated CLI cases without Azure credentials.
+From the repository root run `bash observability/test.sh`. Expect `Activity report and priority tests passed.` The existing GitHub Actions validation job runs these simulated CLI cases without Azure credentials.

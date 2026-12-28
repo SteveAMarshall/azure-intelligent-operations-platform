@@ -32,6 +32,11 @@ def roles:
       else "  \(.role // "Unknown role")  | \(.scope | gsub("_"; " "))" end)
   end,
   (.current_user_rbac.interpretation // empty);
+def priorities:
+  "Recommended order  |  \(.triage.environment)  |  Service impact: \(.triage.service_impact)",
+  (.triage.queue | limit_rows |
+    if .more then "  + \(.more) more. Use --format detailed."
+    else "  \(.severity)  \(.title)  |  \(.resource // "?")", "    \(.action)" end);
 def details:
   "", "Operations by status",
   (.by_operation[] | "  \(.events)  \(.status)  \(.operation)"),
@@ -44,10 +49,13 @@ def details:
   (if .coverage=="empty" then "No events returned. Check the sandbox, time window and ingestion delay."
    elif .coverage=="no_matching_events" then "No matching network, storage or policy events." else empty end),
   (if .possibly_truncated then "Incomplete coverage possible. Repeat with shorter windows." else empty end),
-  (.failure_classes[] | "  \(class_label) (\(.count))  |  Latest resource: \(.latest // "?")", "    \(.action)"),
-  (if $format=="summary" and .warning_events>0 then
-    "Recent warnings", (.recent_warnings[] | "  \(.resource // "?")  |  \(if (.policies|length)>0 then policies else .operation end)")
-   else empty end),
-  "", compliance, roles,
+  "", priorities, "",
+  (if $format=="detailed" then
+     (.failure_classes[] | "  \(class_label) (\(.count))  |  Latest resource: \(.latest // "?")"),
+     compliance
+   elif .latest_compliance.status=="queried" then
+     "Latest policy state    \(.latest_compliance.noncompliant|length) noncompliant records"
+   else compliance end),
+  roles,
   (if $format=="detailed" then details else empty end)
 ) | clean

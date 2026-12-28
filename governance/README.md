@@ -14,7 +14,7 @@ terraform validate &&
 terraform test
 ~~~
 
-Expect six passing tests. Three check expected results and three confirm that conflicting requests are rejected.
+Expect 15 passing tests. Six cover placement and nine cover subscription intake.
 
 A file-transfer service sends synthetic files to external partners. It has no route to the corporate network. Preview its proposed placement.
 
@@ -36,6 +36,8 @@ terraform plan -var='corporate_connectivity=true'
 
 The parent changes because the network requirements change. Separate subscriptions allow distinct access and spending controls while inheriting the same group policy. This is one organization's design choice. A public endpoint alone cannot establish the routing requirements.
 
+The Mac walkthrough at commit `1f29920` confirmed both paths and the rejection of an explicit Online request with corporate connectivity. These are local Terraform decisions only.
+
 ## Test an invalid request
 
 ~~~bash
@@ -47,3 +49,33 @@ Expect a failed output precondition. The request conflicts with our placement ru
 The exercise does not enforce Azure Policy, create routes, assign roles or move subscriptions. Before proposing a real move, compare inherited permissions and policies at both scopes and follow the [subscription onboarding checklist](../runbooks/subscription-onboarding.md).
 
 [Microsoft management group design guidance](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups)
+
+## Review one subscription request
+
+Run this from the governance folder using the [synthetic partner request](transfer.tfvars.example).
+
+~~~bash
+terraform plan -var-file=transfer.tfvars.example
+~~~
+
+The original placement output lists both candidate subscriptions. The [request checks](request.tf) select one stage and produce a separate review record. Look for `sub-transfer-nonprod`, Online, CC-1001, a proposed USD 250 monthly budget, three distinct principals and **Pending human review**. The amount is illustrative. No budget or access assignments are created.
+
+| Check | Why it matters |
+| --- | --- |
+| Owner, on-call route, business unit and destination are present | Reviewers can trace responsibility for the service and its delivery path. |
+| Stage is prod or nonprod, cost center uses CC-#### and budget is positive | Finance gets consistent input for one environment. |
+| Data classification and scope are declared | Lab scope must stand alone and use synthetic nonproduction data. Other scopes are review labels. |
+| Operator, auditor and deployment names differ after trimming and lowercasing | Catch obvious conflicts before identity review. Group membership is still unverified. |
+| Requested parent agrees with the corporate route decision | Stop contradictory requests before handover. |
+
+With restricted data, the reviewer list includes Privacy. Production adds the production change owner. Terraform does not collect approvals. Follow the [onboarding checklist](../runbooks/subscription-onboarding.md) to confirm the real identities, billing, data flows, applicable controls and sign-off.
+
+To test a rejection, copy the example to a temporary file and change only the stage to prod.
+
+~~~bash
+trial=$(mktemp) &&
+sed 's/"nonprod"/"prod"/' transfer.tfvars.example > "$trial" &&
+terraform plan -var-file="$trial"
+~~~
+
+Expect a validation failure because the request still declares lab scope. Keep real customer data, credentials and identifiers out of the example. Omit the request entirely to run only the original placement exercise.

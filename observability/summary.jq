@@ -39,6 +39,9 @@ if type != "array" then error("Expected an event list") else . end
     relevant_events:length,failed_events:($failures|length),warning_events:($warnings|length),
     by_operation:(group_by([.operation,.status]) |
       map({operation:.[0].operation,status:(.[0].status // "unknown"),events:length})),
+    failure_classes:($failures | group_by(.class) |
+      map({class:.[0].class,count:length,action:.[0].action,latest:.[-1].resource})),
+    ungrouped_findings:map(select((.correlation // "")=="" and (has("class") or .level=="Warning"))),
     recent_failures:($failures|reverse|.[:5]),
     recent_warnings:($warnings|reverse|.[:5]),
     investigations:(group_by(.correlation) |

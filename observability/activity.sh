@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The sandbox guard runs before any resource queries. Only report JSON goes to stdout.
+# The sandbox guard runs before any resource queries. Only the requested report goes to stdout.
 set -euo pipefail
 cd "$(dirname "$0")"
 usage() {
-  echo "Usage: bash activity.sh [1h..24h | --from UTC --to UTC] [--diagnose]" >&2
+  echo "Usage: bash activity.sh [1h..24h | --from UTC --to UTC] [--diagnose] [--format summary|detailed|json]" >&2
   exit 2
 }
 window=1h
@@ -15,7 +15,7 @@ if [[ ${1:-} == --from ]]; then
   window="$2/$4"
   shift 4
 else
-  if [[ $# -gt 0 && $1 != --diagnose ]]; then
+  if [[ $# -gt 0 && $1 != --diagnose && $1 != --format ]]; then
     [[ $1 =~ ^([1-9]|1[0-9]|2[0-4])h$ ]] || usage
     window=$1
     shift
@@ -24,6 +24,12 @@ else
 fi
 diagnose=false
 if [[ ${1:-} == --diagnose ]]; then diagnose=true; shift; fi
+format=json
+if [[ ${1:-} == --format && $# == 2 ]]; then
+  format=$2
+  case "$format" in summary|detailed|json) ;; *) usage ;; esac
+  shift 2
+fi
 [[ $# == 0 ]] || usage
 source ../terraform/sandbox.sh >&2
 umask 077
@@ -34,7 +40,14 @@ target=("${sub[@]}" --resource-group "$group")
 az monitor activity-log list "${target[@]}" "${range[@]}" --max-events 1000 \
   --query '[].{time:eventTimestamp,operation:operationName.value,status:status.value,category:category.value,level:level,resource:resourceId,correlation:correlationId,policies:properties.policies,error:properties.errorMessage,detail:properties.statusMessage}' \
   --output json | jq -L . -e --arg window "$window" -f summary.jq > "$tmp/activity"
-if ! "$diagnose"; then cat "$tmp/activity"; exit 0; fi
+render_report() {
+  if [[ $format == json ]]; then
+    cat "$1"
+  else
+    jq -er --arg format "$format" -f render.jq "$1"
+  fi
+}
+if ! "$diagnose"; then render_report "$tmp/activity"; exit 0; fi
 
 # Optional reads can be restricted independently of Activity Log access.
 read_array() {
@@ -69,4 +82,5 @@ done < "$tmp/ids" > "$tmp/names"
 jq -e --slurpfile names "$tmp/names" '
   ($names | add // {}) as $lookup |
   walk(if type=="object" and has("name") and .name==null then
-    .name=$lookup[.definition // .id // ""] else . end)' "$tmp/report"
+    .name=$lookup[.definition // .id // ""] else . end)' "$tmp/report" > "$tmp/resolved"
+render_report "$tmp/resolved"

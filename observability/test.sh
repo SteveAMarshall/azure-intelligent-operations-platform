@@ -63,4 +63,28 @@ mode=restricted bash activity.sh --from 2026-12-28T18:00:00Z --to 2026-12-28T18:
   jq -e '.latest_compliance.status=="unavailable" and .current_user_rbac.status=="unavailable" and .failed_events==3' >/dev/null
 if bash activity.sh 0h 2>/dev/null; then exit 1; fi
 if bash activity.sh --from 2026-12-28T18:30:00Z --to 2026-12-28T18:00:00Z 2>/dev/null; then exit 1; fi
+
+# Check the CLI end to end, including unchanged JSON for existing pipelines.
+mode=normal bash activity.sh 4h --diagnose --format json > "$tmp/json"
+cmp "$tmp/report" "$tmp/json"
+mode=normal bash activity.sh 4h --diagnose --format summary > "$tmp/short"
+grep -q 'Network Watcher read denied (1)' "$tmp/short"
+grep -q 'Starkiller  | sandbox group' "$tmp/short"
+grep -q '3 noncompliant records' "$tmp/short"
+if grep -Eq 'Correlation abc|PRIVATE' "$tmp/short"; then exit 1; fi
+mode=normal bash activity.sh 4h --diagnose --format detailed > "$tmp/long"
+grep -q 'Correlation abc' "$tmp/long"
+grep -q 'Findings without a correlation ID' "$tmp/long"
+grep -q '18:20:25Z  Failed' "$tmp/long"
+if grep -q PRIVATE "$tmp/long"; then exit 1; fi
+mode=empty bash activity.sh --format summary > "$tmp/empty"
+grep -q 'No events returned' "$tmp/empty"
+grep -q 'Not requested' "$tmp/empty"
+mode=restricted bash activity.sh 4h --diagnose --format summary > "$tmp/partial" 2>"$tmp/expected-errors"
+[[ $(grep -c 'Unavailable' "$tmp/partial") == 2 ]]
+if bash activity.sh --format invalid 2>/dev/null; then exit 1; fi
+jq '.latest_compliance.noncompliant |= (. + . + . + .) | .possibly_truncated=true' "$tmp/report" |
+  jq -er --arg format summary -f render.jq > "$tmp/capped"
+grep -q '+ 7 more' "$tmp/capped"
+grep -q 'Incomplete coverage' "$tmp/capped"
 echo "Activity report tests passed."

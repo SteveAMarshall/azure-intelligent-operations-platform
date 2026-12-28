@@ -115,7 +115,7 @@ Git calls downloading a working copy **cloning**. The branch below contains the 
 
 ~~~bash
 cd "$HOME" &&
-git clone --branch lab/terraform-network --single-branch https://github.com/SteveAMarshall/azure-intelligent-operations-platform.git aiops-terraform-lab &&
+git clone --branch main --single-branch https://github.com/SteveAMarshall/azure-intelligent-operations-platform.git aiops-terraform-lab &&
 cd aiops-terraform-lab/terraform &&
 pwd && ls -a
 ~~~
@@ -243,6 +243,10 @@ az network vnet subnet list -g "$TF_VAR_resource_group_name" --vnet-name "$expec
 
 Look for **Succeeded**, **Terraform**, ten tags and five subnets. Only `snet-aks` should have a blank NSG. In the portal, refresh the resource group, open the network printed by the profile script, then **Subnets**. Nested rules and associations do not appear as 23 separate top-level resources. This verifies configuration. No running application exists to test connectivity.
 
+### Optional Azure Monitor exercise
+
+Before cleanup, [inspect the last hour of network and storage activity](../observability/README.md) from this same Cloud Shell Bash session. The report only reads events. It does not deploy resources.
+
 ## 8. Clean up when finished
 
 **Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
@@ -310,10 +314,10 @@ git status &&
 git branch --show-current
 ~~~
 
-Continue only on `lab/terraform-network` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-003` to an unused folder name for later runs.
+Continue only on `main` with a clean working tree. A clean Git status can still hide ignored Terraform state and cached backend settings. Create a separate working directory for each sandbox. Change `aiops-sandbox-003` to an unused folder name for later runs.
 
 ~~~bash
-git pull --ff-only origin lab/terraform-network &&
+git pull --ff-only origin main &&
 git log -1 --oneline &&
 LAB="$HOME/Projects/aiops-sandbox-003" &&
 git worktree add --detach "$LAB" HEAD &&
@@ -327,7 +331,7 @@ Expect the latest reviewed commit, a detached checkout at the same commit and a 
 
 For reading and editing on a Mac, download [Visual Studio Code](https://code.visualstudio.com/download). Choose the Universal Mac build, open the download, and move the app to Applications. Open VS Code, press **Command + Shift + X**, search for [HashiCorp Terraform](https://marketplace.visualstudio.com/items?itemName=HashiCorp.terraform) and click **Install** on the HashiCorp extension.
 
-To browse a copy without installing Git, open the [lab branch](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/tree/lab/terraform-network), choose **Code → Download ZIP**, extract it, then choose **File → Open Folder** in VS Code and select the extracted directory. Open `terraform/main.tf`. The extension helps edit code. Local edits stay on the laptop. Continue running the lab in Cloud Shell using the reviewed GitHub branch.
+To browse a copy without installing Git, open the [main branch](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/tree/main), choose **Code → Download ZIP**, extract it, then choose **File → Open Folder** in VS Code and select the extracted directory. Open `terraform/main.tf`. The extension helps edit code. Local edits stay on the laptop. Continue running the lab in Cloud Shell using the reviewed GitHub branch.
 
 ## Recovery
 

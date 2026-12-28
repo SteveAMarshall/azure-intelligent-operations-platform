@@ -81,3 +81,22 @@ run "reject_data_classification" {
   }
   expect_failures = [var.request]
 }
+
+run "review_internal_scope" {
+  command = plan
+  variables {
+    request = merge(var.request, { compliance_scope = ["internal"] })
+  }
+  assert {
+    condition     = one(output.subscription_review.compliance_scope) == "internal" && output.subscription_review.status == "Pending human review"
+    error_message = "The review must retain the internal scope and require human review."
+  }
+}
+
+run "reject_mixed_lab_scope" {
+  command = plan
+  variables {
+    request = merge(var.request, { compliance_scope = ["lab", "internal"] })
+  }
+  expect_failures = [var.request]
+}

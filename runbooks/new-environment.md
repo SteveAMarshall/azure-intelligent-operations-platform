@@ -51,6 +51,19 @@ git --version
 jq --version
 az version
 terraform version
+~~~
+
+### Sign in for Blob Storage
+
+For this Cloud Shell walkthrough, sign in interactively before selecting the target. Cloud Shell can read resource groups while its default credentials cannot obtain the token Terraform needs for a specific Blob endpoint. This step follows [Microsoft’s guidance for unsupported MSI token audiences](https://learn.microsoft.com/en-us/azure/cloud-shell/faq-troubleshooting). If you already completed device login in this session for this sandbox, skip to the account checks.
+
+~~~bash
+az login --use-device-code
+~~~
+
+Open the Microsoft device login page shown by your own terminal in a private browser window. Enter the code there, use the temporary Pluralsight credentials and select the current lab subscription if prompted. Keep the code private. Return to the same Bash window. If sign-in is blocked, stop and contact the lab provider.
+
+~~~bash
 az account show --query '{Subscription:name,State:state}' -o table
 az group list --query '[].{Group:name,Location:location}' -o table
 ~~~
@@ -119,7 +132,7 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 
 **Fresh sandbox only.** This walkthrough uses the standard [deployment profile](deployment-profiles.md). Leave `deployment.json` absent for the script to select 001. Existing 002 worktrees retain their original settings and must skip this step. Start with no storage account for this project and no existing Terraform network. Run the single command below once. It creates storage, connects the backend, tests the network configuration and writes `lab.tfplan`. You do not need to create a storage account in the portal or run any of the individual scripts yourself. For an existing deployment follow [shared state](shared-state.md) instead.
 
-Cloud Shell can list the resource group but still fail to obtain a token for the specific Blob endpoint. The bootstrap checks this before applying. If you see an unsupported MSI audience or a failure reading static website properties, keep this shell open and follow [Blob login recovery](shared-state.md#cloud-shell-blob-login). A failed apply can leave an account in Azure. Never restart a partial deployment blindly.
+The script checks Blob authentication before it starts Terraform. If you see `STOP: Blob token unavailable` before Terraform starts, [recover the login](#blob-token-check-stopped-before-terraform). If Terraform already started creating storage, keep this shell open and follow [partial storage recovery](shared-state.md#cloud-shell-blob-login).
 
 ~~~bash
 jq --version && time bash start-sandbox.sh
@@ -318,6 +331,19 @@ To browse a copy without installing Git, open the [lab branch](https://github.co
 
 ## Recovery
 
+### Blob token check stopped before Terraform
+
+Use this path only when the script stopped at `STOP: Blob token unavailable` before any Terraform creation attempt. The printed bootstrap name is calculated locally. It does not prove the account exists.
+
+1. Complete [interactive sign-in and account checks](#sign-in-for-blob-storage) in the current Cloud Shell session. Repeat [step 3](#3-select-the-target) to restore the session variables and verify the original group and empty project inventory.
+2. Keep the existing clone and `deployment.json`. From the same `terraform` directory, run the read-only inspection.
+
+~~~bash
+bash shared-state.sh inspect
+~~~
+
+Expect the same target, `Azure account status: not listed`, `Local: no populated bootstrap state file` and `Account-specific Blob token available.` For this empty lab, [retry step 5](#start-an-empty-sandbox). The startup script will reuse its selected profile. If the login still fails, stop. If storage or state exists, use [storage recovery](shared-state.md#cloud-shell-blob-login).
+
 ### Subscription mismatch
 
 If step 3 fails or step 5 says `unexpected subscription` or `Expected "P6-Real Hands-On Labs"`, stay in the same Cloud Shell session. The startup guard ran before Terraform. Check the active selection and available subscriptions without switching anything.
@@ -342,7 +368,7 @@ Check the exact group from step 3, the target VNet ending in `-001` and the stan
 
 | What happened | Where to resume |
 | --- | --- |
-| Unsupported MSI token audience or Blob login failed | Follow [Cloud Shell login recovery](shared-state.md#cloud-shell-blob-login) in this session. Confirm the same sandbox and inspect again. |
+| Blob login failed | [Before Terraform started](#blob-token-check-stopped-before-terraform), check sign-in and inspect. [After creation began](shared-state.md#cloud-shell-blob-login), preserve state and check storage first. |
 | Approval canceled before creation or the preflight failed | Only after fixing the cause and confirming no project resources, state files or backend configuration exist, [start again](#start-an-empty-sandbox). |
 | Account exists but is tainted, untracked, mismatched or missing its container | Follow [storage recovery](shared-state.md#cloud-shell-blob-login). Do not rerun the fresh start or proceed to step 6. |
 | Both storage resources are healthy but the network backend has never been initialized | [Save the missing network plan](#save-the-missing-network-plan-after-storage-recovery). |

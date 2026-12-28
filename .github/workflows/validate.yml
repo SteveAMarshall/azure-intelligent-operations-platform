@@ -24,11 +24,12 @@ jobs:
       - name: Check shell syntax and simulated Azure operations
         run: |
           set -euo pipefail
-          for file in scripts/*.sh tests/*.sh terraform/*.sh terraform/tests/*.sh; do
+          for file in observability/*.sh scripts/*.sh tests/*.sh terraform/*.sh terraform/tests/*.sh; do
             bash -n "$file"
           done
           bash tests/test-remediation.sh
           bash terraform/tests/shared-state.sh
+          bash observability/test.sh
       - name: Validate Terraform with no Azure backend or credentials
         run: |
           set -euo pipefail

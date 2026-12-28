@@ -41,10 +41,12 @@ az monitor activity-log list "${target[@]}" "${range[@]}" --max-events 1000 \
   --query '[].{time:eventTimestamp,operation:operationName.value,status:status.value,category:category.value,level:level,resource:resourceId,correlation:correlationId,policies:properties.policies,error:properties.errorMessage,detail:properties.statusMessage}' \
   --output json | jq -L . -e --arg window "$window" -f summary.jq > "$tmp/activity"
 render_report() {
+  jq -L . -e 'include "priority"; prioritize("sandbox"; null)' "$1" > "$tmp/triage"
+  local report="$tmp/triage"
   if [[ $format == json ]]; then
-    cat "$1"
+    cat "$report"
   else
-    jq -er --arg format "$format" -f render.jq "$1"
+    jq -er --arg format "$format" -f render.jq "$report"
   fi
 }
 if ! "$diagnose"; then render_report "$tmp/activity"; exit 0; fi

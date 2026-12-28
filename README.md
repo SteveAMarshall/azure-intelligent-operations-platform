@@ -6,6 +6,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 
 | I want to… | Open |
 | --- | --- |
+| Prioritize findings and compare sandbox and production scenarios | [Severity and response guide](observability/README.md#prioritize-the-findings) |
 | Read a short Azure activity summary, inspect timelines or export JSON | [Activity Log exercise](observability/README.md) |
 | Review environment-specific access and negative tests | [Permission matrix](architecture/identity-and-access.md) · [Terraform exercise](governance/README.md#test-environment-isolation) |
 | Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |

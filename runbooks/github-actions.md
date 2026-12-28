@@ -70,12 +70,13 @@ Running checks and enforcing them are separate. A repository administrator can r
 
 Open [run 8](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/actions/runs/52362998365/job/161959471633) and expand the Terraform step. Search for `review_internal_scope`. The test expected Terraform to accept a synthetic request carrying both `lab` and `internal`. The input rule in [request.tf](../governance/request.tf) requires the lab scope to stand alone. The governance suite ended with 25 passes and one failure. Later Terraform folders never ran in that job.
 
-Compare the two [test cases](../governance/tests/request.tftest.hcl) at the end of the file. The corrected example uses internal alone and checks that review remains pending. The second case keeps the original invalid input and declares `expect_failures = [var.request]`. If the rule stops rejecting mixed scopes, this test will fail. The two cases bring the total to 27 governance tests and 42 Terraform tests across all four folders.
+Compare the two [test cases](../governance/tests/request.tftest.hcl) at the end of the file. The corrected example uses internal alone and checks that review remains pending. The second case keeps the original invalid input and declares `expect_failures = [var.request]`. If the rule stops rejecting mixed scopes, this test will fail. These two cases and the two cost center checks from [PR #4](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/pull/4) bring the total to 29 governance tests and 44 Terraform tests across all four folders.
 
 ## 8. Require validation on main
 
-**Repository administrator, in GitHub Settings.** This is a one-time setup. Check for existing main rules before creating a duplicate. [Open Rulesets](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/settings/rules). Choose **New ruleset → New branch ruleset**. Name it **Require Azure lab validation** and set enforcement to **Active**. Include only `main` and leave the bypass list empty.
+**Repository administrator, in GitHub Settings.** This is a one-time setup. Check for existing main rules before creating a duplicate. [Open Rulesets](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/settings/rules). Choose **New ruleset → New branch ruleset**. Name it **Require Azure lab validation** and set enforcement to **Active**. Target the default branch (currently `main`) and leave the bypass list empty.
 
+- Enable **Restrict deletions** and **Block force pushes**.
 - Enable **Require a pull request before merging**. Set required approvals to zero for this solo lab. You still need a pull request.
 - Enable **Require status checks to pass**. Add `validate` from GitHub Actions. Require the branch to be up to date. Leave `release` out because it skips pull requests.
 - Review the target and save. Direct pushes to main will be blocked. Check the next pull request for the **Required** label beside validate.
@@ -87,4 +88,4 @@ gh api --method POST repos/SteveAMarshall/azure-intelligent-operations-platform/
 gh api repos/SteveAMarshall/azure-intelligent-operations-platform/rules/branches/main --jq '.[].type'
 ~~~
 
-Expect `pull_request` and `required_status_checks`. Check the active rule in Settings to verify the exact check name and source. If you see a permission error, stop and ask the repository administrator.
+Expect `deletion`, `non_fast_forward`, `pull_request` and `required_status_checks`. Check the active rule in Settings to verify the exact check name and source. If you see a permission error, stop and ask the repository administrator.

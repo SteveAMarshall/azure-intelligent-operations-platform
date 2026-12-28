@@ -6,7 +6,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 
 | I want to… | Open |
 | --- | --- |
-| Review the last hour of Azure network and storage activity | [Activity Log exercise](observability/README.md) |
+| Investigate Azure activity, policy findings and role scope | [Activity Log exercise](observability/README.md) |
 | Review environment-specific access and negative tests | [Permission matrix](architecture/identity-and-access.md) · [Terraform exercise](governance/README.md#test-environment-isolation) |
 | Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |
 | Review the proposed multi-product Azure architecture | [Enterprise landing zone](architecture/enterprise-landing-zone.md) |

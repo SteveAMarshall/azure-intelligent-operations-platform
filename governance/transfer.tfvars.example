@@ -13,6 +13,6 @@ request = {
   compliance_scope    = ["lab"]
   destination         = "External test partner"
   operator_group      = "transfer-nonprod-operators"
-  auditor_group       = "transfer-evidence-readers"
+  auditor_group       = "transfer-nonprod-evidence-readers"
   deployment_identity = "transfer-nonprod-deployer"
 }

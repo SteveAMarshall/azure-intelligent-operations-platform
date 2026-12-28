@@ -14,7 +14,7 @@ terraform validate &&
 terraform test
 ~~~
 
-Expect 15 passing tests. Six cover placement and nine cover subscription intake.
+Expect 25 passing tests. Six cover placement, nine cover subscription intake and ten cover access checks.
 
 A file-transfer service sends synthetic files to external partners. It has no route to the corporate network. Preview its proposed placement.
 
@@ -79,6 +79,28 @@ terraform plan -var-file="$trial"
 ~~~
 
 Expect a validation failure because the request still declares lab scope. Keep real customer data, credentials and identifiers out of the example. Omit the request entirely to run only the original placement exercise.
+
+## Test environment isolation
+
+Review the [permission matrix](../architecture/identity-and-access.md). The original Mac test rejected a production request carrying lab scope. Use the [production example](production.tfvars.example) to test access independently of that rule. All example names and amounts are synthetic.
+
+~~~bash
+terraform plan -var-file=production.tfvars.example
+~~~
+
+Expect `sub-transfer-prod`, three production principals, a production change owner and Privacy among the reviewers, and **Pending human review**. The proposed role boundaries describe what a reviewer must check.
+
+Now replace only the deployer in a temporary copy.
+
+~~~bash
+trial=$(mktemp) &&
+sed 's/transfer-prod-deployer/transfer-nonprod-deployer/' production.tfvars.example > "$trial" &&
+terraform plan -var-file="$trial"
+~~~
+
+Expect a failed output precondition stating that deployment requires `transfer-prod-deployer`. The request keeps valid compliance inputs. The original file stays unchanged. Run `terraform test -filter=tests/access.tftest.hcl` for the ten focused tests. No apply is needed.
+
+Local copies using `transfer-evidence-readers` must select the correct stage-specific name. The updated [nonproduction example](transfer.tfvars.example) uses `transfer-nonprod-evidence-readers`. Passing confirms name consistency only. No tenant access is required or verified.
 
 ## Recorded Mac walkthrough
 

@@ -9,15 +9,15 @@ variables {
     data_classification = "synthetic"
     compliance_scope    = ["lab"]
     destination         = "Test partner"
-    operator_group      = "ops"
-    auditor_group       = "audit"
-    deployment_identity = "deploy"
+    operator_group      = "transfer-nonprod-operators"
+    auditor_group       = "transfer-nonprod-evidence-readers"
+    deployment_identity = "transfer-nonprod-deployer"
   }
 }
 run "review_partner" {
   command = plan
   assert {
-    condition     = output.subscription_review.subscription == output.placement.subscriptions.nonprod && output.subscription_review.status == "Pending human review" && output.subscription_review.management_group_path == output.placement.management_group_path && output.subscription_review.proposed_access.audit.principal == "audit"
+    condition     = output.subscription_review.subscription == output.placement.subscriptions.nonprod && output.subscription_review.status == "Pending human review" && output.subscription_review.management_group_path == output.placement.management_group_path && output.subscription_review.proposed_access.audit.principal == "transfer-nonprod-evidence-readers"
     error_message = "Review must match the proposed placement and remain pending."
   }
 }
@@ -25,7 +25,7 @@ run "review_internal" {
   command = plan
   variables {
     corporate_connectivity = true
-    request                = merge(var.request, { stage = "prod", data_classification = "restricted", compliance_scope = ["internal"], destination = "Internal server" })
+    request                = merge(var.request, { stage = "prod", operator_group = "transfer-prod-operators", auditor_group = "transfer-prod-evidence-readers", deployment_identity = "transfer-prod-deployer", data_classification = "restricted", compliance_scope = ["internal"], destination = "Internal server" })
   }
   assert {
     condition     = output.subscription_review.subscription == output.placement.subscriptions.prod && output.subscription_review.management_group_path == "enterprise / workloads / corp" && contains(output.subscription_review.reviewers, "Privacy") && contains(output.subscription_review.reviewers, "Production change owner")
@@ -56,14 +56,14 @@ run "reject_monthly_budget_usd" {
 run "reject_stage" {
   command = plan
   variables {
-    request = merge(var.request, { stage = "prod" })
+    request = merge(var.request, { stage = "prod", operator_group = "transfer-prod-operators", auditor_group = "transfer-prod-evidence-readers", deployment_identity = "transfer-prod-deployer" })
   }
   expect_failures = [var.request]
 }
 run "reject_auditor_group" {
   command = plan
   variables {
-    request = merge(var.request, { auditor_group = " OPS " })
+    request = merge(var.request, { auditor_group = " TRANSFER-NONPROD-OPERATORS " })
   }
   expect_failures = [var.request]
 }

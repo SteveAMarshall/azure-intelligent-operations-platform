@@ -75,11 +75,11 @@ output "subscription_review" {
       destination     = var.request.destination
       corporate_route = var.corporate_connectivity
     }
-    proposed_access = {
-      operations = { principal = var.request.operator_group, scope = "Workload resource group", intent = "Read diagnostics and invoke approved recovery" }
-      audit      = { principal = var.request.auditor_group, scope = "Evidence store", intent = "Read retained evidence" }
-      deployment = { principal = var.request.deployment_identity, scope = "Workload resource group", intent = "Deploy approved resources without role administration" }
-    }
-    reviewers = concat(["Product", "Finance", "Networking", "Identity", "Security"], var.request.stage == "prod" ? ["Production change owner"] : [], var.request.data_classification == "restricted" ? ["Privacy"] : [])
+    proposed_access = local.access_matrix
+    reviewers       = concat(["Product", "Finance", "Networking", "Identity", "Security"], var.request.stage == "prod" ? ["Production change owner"] : [], var.request.data_classification == "restricted" ? ["Privacy"] : [])
+  }
+  precondition {
+    condition     = length(local.mismatches) == 0
+    error_message = "Access review failed. Use the exact workload and stage names. ${join(", ", local.mismatches)}"
   }
 }

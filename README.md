@@ -6,6 +6,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 
 | I want to… | Open |
 | --- | --- |
+| Review environment-specific access and negative tests | [Permission matrix](architecture/identity-and-access.md) · [Terraform exercise](governance/README.md#test-environment-isolation) |
 | Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |
 | Review the proposed multi-product Azure architecture | [Enterprise landing zone](architecture/enterprise-landing-zone.md) |
 | Assess a new SaaS environment before provisioning | [Subscription onboarding](runbooks/subscription-onboarding.md) |

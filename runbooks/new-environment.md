@@ -147,6 +147,8 @@ The directory should end in `aiops-terraform-lab/terraform`. Find `main.tf` (the
 
 **Fresh sandbox only.** This walkthrough uses the standard [deployment profile](deployment-profiles.md). Leave `deployment.json` absent for the script to select 001. Existing 002 worktrees retain their original settings and must skip this step. Start with no storage account for this project and no existing Terraform network. The command below creates the storage first. It then configures the shared backend and previews the network. For an existing deployment follow [shared state](shared-state.md) instead.
 
+Cloud Shell can list the resource group but still fail to obtain a token for the specific Blob endpoint. The bootstrap checks this before applying. If you see an unsupported MSI audience or a failure reading static website properties, keep this shell open and follow [Blob login recovery](shared-state.md#cloud-shell-blob-login). A failed apply can leave an account in Azure. Never restart a partial deployment blindly.
+
 ~~~bash
 jq --version && time bash start-sandbox.sh
 ~~~

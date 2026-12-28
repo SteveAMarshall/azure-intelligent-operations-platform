@@ -14,7 +14,11 @@ cat > az <<'AZ'
 #!/usr/bin/env bash
 case "$*" in
   "resource list"*) echo "${conflict:-}" ;;
-  "storage account list"*) exit 0 ;;
+  "storage account list"*) echo "${storage_status:-}" ;;
+  "account get-access-token --resource https://staiopstfe83ccf1a4f7c91.blob.core.windows.net --output none")
+    echo "TOKEN_MUST_NOT_APPEAR"
+    exit "${token_exit:-0}" ;;
+  "storage container exists"*) echo false ;;
   "account show --query name"*) echo "${sub:-P6-Real Hands-On Labs}" ;;
   "account show --query id"*) echo sub ;;
   "group list"*) echo demo-playground-sandbox ;;
@@ -76,6 +80,18 @@ mkdir -p lab/terraform lab/bootstrap
 cp -R settings profiles *.sh backend.tf.example lab/terraform/
 if conflict=vnet-aiops-dev-eus-001 bash lab/terraform/start-sandbox.sh; then exit 1; fi
 [[ ! -e lab/bootstrap/calls ]]
+if token_exit=1 network='' present=false bash lab/terraform/start-sandbox.sh > failed-login 2>&1; then exit 1; fi
+grep -q 'Blob token unavailable' failed-login
+[[ ! -e lab/bootstrap/calls ]]
+storage_status=Succeeded bash lab/terraform/shared-state.sh inspect > inspection
+grep -q 'no populated bootstrap state' inspection
+grep -q 'Azure tfstate container exists: false' inspection
+echo '{"version":4,"resources":[{"mode":"managed","type":"azurerm_storage_account","name":"state","instances":[{"status":"tainted","attributes":{"name":"staiopstfe83ccf1a4f7c91","primary_access_key":"SECRET_VALUE"}}]}]}' > lab/bootstrap/terraform.tfstate
+storage_status=Succeeded bash lab/terraform/shared-state.sh inspect > partial
+grep -q 'tainted' partial
+if grep -Eq 'TOKEN_MUST_NOT_APPEAR|SECRET_VALUE' failed-login inspection partial; then exit 1; fi
+[[ ! -e lab/bootstrap/calls && ! -e lab/terraform/calls ]]
+rm lab/bootstrap/terraform.tfstate
 network='' present=false bash lab/terraform/start-sandbox.sh
 grep -q 'key=dev/aiops/eus/001/network/terraform.tfstate' lab/terraform/calls
 cp profiles/qa.json lab/terraform/deployment.json

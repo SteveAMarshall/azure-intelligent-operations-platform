@@ -59,6 +59,46 @@ The script checks the source and destination, creates a private backup under you
 
 ## Recovery
 
+### Cloud Shell Blob login
+
+A successful resource group lookup does not establish Blob access. If AzureRM reports an unsupported MSI token audience while reading static website properties, keep the original Cloud Shell session, worktree, deployment profile and bootstrap state. This is an authentication failure during a storage property read. Do not enable static website hosting or shared keys.
+
+1. In the original network directory, run the following commands one at a time. Complete [interactive device login](https://learn.microsoft.com/en-us/azure/cloud-shell/faq-troubleshooting) in a private browser with the **current training identity**. Do not share the code. If login fails or the sandbox has expired, stop. Check the timer and contact the lab provider if interactive access is restricted.
+
+~~~bash
+az login --use-device-code
+~~~
+
+~~~bash
+az account show --query '{Subscription:name,Status:state}' -o table
+az group list --query '[].name' -o tsv
+~~~
+
+2. Confirm the subscription and exact group match the failed attempt. Stop on a mismatch. Inspect the current worktree without creating or importing anything.
+
+~~~bash
+bash shared-state.sh inspect
+~~~
+
+The helper derives the expected account name, looks up its provisioning status, lists local bootstrap resource names and status, and tests the endpoint-specific token without displaying it. For a successfully provisioned account it also checks container existence. Token acquisition alone cannot establish permission to create a container.
+
+| Observation | Next step |
+| --- | --- |
+| Login or container lookup fails | Resolve the identity or access issue first. Keep the original state. |
+| No account listed and no local objects | Confirm the account really is absent in the portal and the sandbox is unchanged. If the preflight stopped before apply, resume step 5. |
+| Account succeeded and is tracked with the same name | Save a private copy of any bootstrap state. Review a bootstrap plan as shown below. |
+| Account exists but is untracked, tainted, or has a different name | Stop and reconcile ownership, state and provisioning health before retrying. Do not remove state, untaint, delete, or import automatically. |
+| Provisioning is in progress or failed | Check the portal activity log and wait for a terminal status before deciding how to recover. |
+
+3. Only for matching, healthy, tracked storage in the original initialized bootstrap directory, preview from the network folder.
+
+~~~bash
+source ./sandbox.sh &&
+terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s
+~~~
+
+If only the private container is missing, expect one container addition. Stop on account creation, replacement, deletion or unreviewed changes. For a reviewed container addition, run `bash shared-state.sh bootstrap` and check the interactive plan again. Once both resources are confirmed and no network backend has been initialized, continue with `bash shared-state.sh fresh` and `bash plan.sh` for an empty destination. For existing remote state use the connection instructions instead.
+
 ### Storage succeeded but the initial network plan stopped
 
 If the log shows two storage additions, successful AzureRM initialization and then `STOP: Missing state or network`, keep the worktree and bootstrap state. The old check could mistake a serialized empty Terraform state for an existing deployment. Blob size alone cannot establish what is deployed.

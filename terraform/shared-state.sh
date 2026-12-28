@@ -14,8 +14,51 @@ if [[ -f .terraform/environment ]]; then
 fi
 [[ -z ${TF_DATA_DIR:-} ]] || fail "Use the default Terraform data directory."
 command -v jq >/dev/null || fail "Install jq or use Azure Cloud Shell."
+# Same deterministic name as bootstrap/main.tf. No storage writes or token output.
+storage_target() {
+  local id digest
+  id=$(printf '%s' "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$group" | LC_ALL=C tr '[:upper:]' '[:lower:]')
+  if command -v sha256sum >/dev/null; then
+    digest=$(printf '%s' "$id" | sha256sum)
+  else
+    digest=$(printf '%s' "$id" | shasum -a 256)
+  fi
+  storage="staiopstf${digest:0:14}"
+  echo "Bootstrap account: $storage"
+}
+
+check_blob_login() {
+  if ! az account get-access-token --resource "https://$storage.blob.core.windows.net" --output none >/dev/null; then
+    fail "Blob token unavailable. In Cloud Shell run az login --use-device-code with the sandbox identity, then bash shared-state.sh inspect. See runbooks/shared-state.md."
+  fi
+  echo "Account-specific Blob token available."
+}
+
 case "$mode" in
+  inspect)
+    storage_target
+    status=$(az storage account list -g "$group" --query "[?name=='$storage'].provisioningState" -o tsv)
+    echo "Azure account status: ${status:-not listed}"
+    state=../bootstrap/terraform.tfstate
+    if [[ -s "$state" ]]; then
+      jq -er '
+        if .version != 4 or (.resources | type) != "array" then error("Unexpected state format")
+        else [.resources[] | select(.mode=="managed") | . as $r | .instances[] |
+          "Local: \($r.type).\($r.name) [\(.status // "tracked")] name=\(.attributes.name // "unknown")"]
+          | if length==0 then "Local: no managed objects" else .[] end
+        end' "$state"
+    else
+      echo "Local: no populated bootstrap state file"
+    fi
+    check_blob_login
+    if [[ $status == Succeeded ]]; then
+      exists=$(az storage container exists --account-name "$storage" --name "$container" --auth-mode login --query exists -o tsv)
+      echo "Azure tfstate container exists: $exists"
+    fi
+    exit 0 ;;
   bootstrap)
+    storage_target
+    check_blob_login
     cd ../bootstrap
     existing=$(az storage account list -g "$group" --query "[?starts_with(name,'staiopstf')].name" -o tsv)
     if [[ -n "$existing" && ! -s terraform.tfstate ]]; then
@@ -30,7 +73,7 @@ case "$mode" in
     echo
     exit 0 ;;
   fresh|migrate|connect|verify) ;;
-  *) fail "Usage: bash shared-state.sh bootstrap | fresh | migrate | connect ACCOUNT | verify" ;;
+  *) fail "Usage: bash shared-state.sh inspect | bootstrap | fresh | migrate | connect ACCOUNT | verify" ;;
 esac
 
 metadata=.terraform/terraform.tfstate

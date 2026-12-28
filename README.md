@@ -13,7 +13,22 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
 | Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
 
-**Lab 02 results.** The Terraform run created 23 managed objects and a second plan found no differences. The Azure CLI network remained separate. A manual migration to Blob Storage preserved all 23 objects and a Mac plan found no changes. A fresh sandbox now starts with a separate storage deployment. The instructions below cover the earlier Bash exercise only.
+## Lab 02 · Fresh sandbox rebuild
+
+On December 27, 2026, Terraform created **25 managed objects** in a replacement Pluralsight sandbox from an Intel Mac. Two storage objects use separate bootstrap state. Azure Blob Storage holds the shared state for the 23 network objects. Both storage tests and both network tests passed.
+
+| Recorded command | Elapsed | Observed result |
+| --- | ---: | --- |
+| `bash start-sandbox.sh` | 5m 22.10s | Created the account and private container, initialized AzureRM and stopped at the initial state check |
+| `bash plan.sh` after [the state check fix](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/commit/2545d159ac6e9e9fda8d74f07e4adb424cf385f406dce3c0367d04c860168ff1) | 33.611s | Saved a plan for 23 additions with no changes or deletions |
+| `terraform apply lab.tfplan` | 1m 07s | Created one VNet, five subnets, five NSGs, eight inbound rules and four associations |
+| `bash shared-state.sh verify` | 32.655s | Read the 41,836-byte state blob and found no network changes |
+
+The four commands totaled **7m 35.366s**, including time at the storage approval prompt. This excludes setup, troubleshooting and pauses between commands. The [recovery procedure](runbooks/shared-state.md#recovery) resumed at planning without recreating storage. An uninterrupted run from scratch on the patched version remains to be tested.
+
+Terraform acquired and released the state lock during apply and verification. The final plan checked network configuration. Storage drift, simultaneous writers and application connectivity were outside this check.
+
+In an earlier sandbox, a manual migration to Blob Storage preserved all 23 network objects and a second workstation reported no changes. The original CLI network remained separate.
 
 ## Lab 01 · Repair a missing network security group association
 
@@ -64,6 +79,6 @@ bash scripts/network-remediation.sh
 
 Repeat once to check that the second run performs no update. An existing association with the expected NSG will yield two no-op runs. Keep the verified association in place until the lab is retired.
 
-## Scope
+## Lab 01 scope
 
 This is a manually triggered exercise. The network must already exist. The included rule creation helper is defined but never invoked. Continuous monitoring, application connectivity tests, policy enforcement, and AI-assisted diagnosis are future work.

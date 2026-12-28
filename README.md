@@ -18,6 +18,8 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
 | Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
 
+[Release notes for v0.2.0](docs/release-v0.2.0.md) · [Automated validation](.github/workflows/validate.yml)
+
 ## Lab 02 · Fresh sandbox rebuild
 
 ### December 28, 2026 · Fresh install passed

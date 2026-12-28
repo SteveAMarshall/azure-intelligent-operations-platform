@@ -49,6 +49,8 @@ az network nsg list -g "$TF_VAR_resource_group_name" --query "[?ends_with(name, 
 
 ## Working outside the training sandbox
 
+Review the [enterprise landing zone design](../architecture/enterprise-landing-zone.md) and [subscription onboarding checklist](../runbooks/subscription-onboarding.md) before provisioning a permanent environment.
+
 The sandbox runbook assumes an existing subscription and resource group. It explicitly checks for a training subscription and group suffix. Keep those safeguards in place. A permanent deployment needs a separate configuration and review.
 
 1. Obtain an approved subscription, billing owner, management group, region, budget and address allocation.

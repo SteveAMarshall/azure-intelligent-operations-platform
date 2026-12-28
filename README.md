@@ -6,6 +6,8 @@ This project explores how cloud teams can prevent configuration errors, detect d
 
 | I want to… | Open |
 | --- | --- |
+| Review the proposed multi-product Azure architecture | [Enterprise landing zone](architecture/enterprise-landing-zone.md) |
+| Assess a new SaaS environment before provisioning | [Subscription onboarding](runbooks/subscription-onboarding.md) |
 | Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
 | Create storage first, migrate local state or connect another Mac | [Shared Terraform state](runbooks/shared-state.md) |
 | Understand the five subnets and eight security rules | [Network design](architecture/network-design.md) |

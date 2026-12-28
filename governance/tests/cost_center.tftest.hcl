@@ -4,7 +4,7 @@ variables {
     owner               = "Operations"
     on_call             = "Pager"
     business_unit       = "Engineering"
-    cost_center         = "CC-123"
+    cost_center         = "CC-0123"
     monthly_budget_usd  = 250
     data_classification = "synthetic"
     compliance_scope    = ["lab"]
@@ -17,4 +17,16 @@ variables {
 
 run "review_cost_center" {
   command = plan
+  assert {
+    condition     = output.subscription_review.finance.cost_center == "CC-0123"
+    error_message = "The review must preserve a valid four-digit cost center including its leading zero."
+  }
+}
+
+run "reject_short_cost_center" {
+  command = plan
+  variables {
+    request = merge(var.request, { cost_center = "CC-123" })
+  }
+  expect_failures = [var.request]
 }

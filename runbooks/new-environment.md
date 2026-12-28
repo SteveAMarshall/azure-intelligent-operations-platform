@@ -229,18 +229,45 @@ Check the exact group from step 3, the target VNet ending in `-001` and the stan
 | Unsupported MSI token audience or Blob login failed | Follow [Cloud Shell login recovery](shared-state.md#cloud-shell-blob-login) in this session. Confirm the same sandbox and inspect again. |
 | Approval canceled before creation or the preflight failed | Only after fixing the cause and confirming no project resources, state files or backend configuration exist, [start again](#start-an-empty-sandbox). |
 | Account exists but is tainted, untracked, mismatched or missing its container | Follow [storage recovery](shared-state.md#cloud-shell-blob-login). Do not rerun the fresh start or proceed to step 6. |
-| Both storage resources are healthy but the network backend has never been initialized | Follow the storage-only instructions below. |
+| Both storage resources are healthy but the network backend has never been initialized | [Save the missing network plan](#save-the-missing-network-plan-after-storage-recovery). |
 | Azure backend initialization succeeded but network checks or planning failed | Resolve the first error. For the same initialized, empty network backend, run `bash plan.sh` alone and [review the new plan](#review-the-saved-network-plan). |
 | Network or populated network state already exists, or initialization stopped midway | Stop and follow [shared state recovery](shared-state.md#recovery). |
 
-**Storage only.** Use this path only if the account reports `Succeeded`, both matching local resources show `[tracked]`, the Blob token is available and the `tfstate` container exists. Confirm the bootstrap plan reports no changes. Save the [current bootstrap state](shared-state.md#save-the-bootstrap-state). Check that this checkout has no `backend.tf`, cached network backend, local network state or old plan, and that the sandbox has no network or network state blob.
+### Save the missing network plan after storage recovery
+
+**A successful bootstrap apply finishes storage only.** The interrupted startup script does not resume by itself. A bootstrap plan showing no changes tells you storage matches its configuration. Only `bash plan.sh` saves the network plan required by step 6.
+
+If your prompt ends in `/bootstrap`, run `cd ../terraform` first. If it already ends in `/terraform`, stay there.
 
 ~~~bash
-bash shared-state.sh fresh &&
-bash plan.sh
+pwd && bash shared-state.sh inspect
 ~~~
 
-`fresh` connects the empty network backend to the existing storage. `&&` runs the network preview only if that succeeded. If you see `Shared backend required`, planning ran before the backend was configured. Stop and check the earlier error. After success, [review the saved network plan](#review-the-saved-network-plan) before continuing.
+Use this path only if the account reports `Succeeded`, both matching local resources show `[tracked]`, the Blob token is available and the `tfstate` container exists. Confirm the bootstrap plan reports no changes. Save the [current bootstrap state](shared-state.md#save-the-bootstrap-state). Confirm the original sandbox and standard 001 profile. Use this only before the first network deployment, with no existing network or populated network state.
+
+The block below initializes the empty backend if needed, then runs the network checks and saves the preview. It stops on errors. The parentheses keep your terminal open if a command fails.
+
+~~~bash
+(
+  set -e
+  if [[ -e terraform.tfstate || -e lab.tfplan || ! -f deployment.json ]]; then
+    echo "STOP: unexpected network state, saved plan or missing profile."
+    exit 1
+  elif [[ ! -e backend.tf && ! -e .terraform/terraform.tfstate ]]; then
+    bash shared-state.sh fresh
+  elif [[ -f backend.tf && -s .terraform/terraform.tfstate ]]; then
+    echo "Backend files found. The planning script will verify the target."
+  else
+    echo "STOP: incomplete backend setup. Preserve the directory for review."
+    exit 1
+  fi
+  bash plan.sh
+  test -s lab.tfplan
+  ls -lh lab.tfplan
+)
+~~~
+
+If you see a stop message or an error, preserve the files and [review the backend](shared-state.md#recovery). Do not run `start-sandbox.sh` again. On success, look for **Saved the plan to: lab.tfplan** and a nonempty file listing. [Review all 23 additions](#review-the-saved-network-plan) before step 6.
 
 ## 6. Create the network
 
@@ -251,7 +278,7 @@ pwd
 terraform show lab.tfplan
 ~~~
 
-If the file is missing, stop and [resume step 5](#resume-an-interrupted-step-5). Confirm this is the current sandbox’s plan with **23 to add, 0 to change, 0 to destroy**.
+If you see `no such file or directory` for `lab.tfplan` after storage recovery, [finish the network preview in step 5](#save-the-missing-network-plan-after-storage-recovery). `terraform show` and `terraform apply lab.tfplan` both need an existing file. Neither creates it. For other failures [resume at the failed stage](#resume-an-interrupted-step-5). Confirm this is the current sandbox’s plan with **23 to add, 0 to change, 0 to destroy**.
 
 **This command makes real changes in the sandbox. A saved plan runs immediately without another confirmation.** Run it only after the checks above, in the same session and directory. If the sandbox changed, discard the old plan and start from step 1 in a fresh sandbox.
 

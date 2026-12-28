@@ -98,7 +98,7 @@ source ./sandbox.sh &&
 terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s
 ~~~
 
-If only the private container is missing, expect one container addition. Stop on account creation, replacement, deletion or unreviewed changes. For a reviewed container addition, run `bash shared-state.sh bootstrap` and check the interactive plan again. After a successful container creation, repeat the bootstrap plan above and expect no changes. Run `bash shared-state.sh inspect` again and [resume step 5](new-environment.md#resume-an-interrupted-step-5). For existing remote state use the connection instructions instead.
+If only the private container is missing, expect one container addition. Stop on account creation, replacement, deletion or unreviewed changes. For a reviewed container addition, run `bash shared-state.sh bootstrap` and check the interactive plan again. After a successful container creation, repeat the bootstrap plan above and expect no changes. Run `bash shared-state.sh inspect` again and [resume step 5](new-environment.md#save-the-missing-network-plan-after-storage-recovery). For existing remote state use the connection instructions instead.
 
 ### Check a tainted storage account
 
@@ -147,7 +147,7 @@ terraform -chdir=../bootstrap plan -input=false -lock-timeout=30s &&
 bash shared-state.sh inspect
 ~~~
 
-Expect no changes, both objects tracked and container existence confirmed. [Resume step 5 at storage only](new-environment.md#resume-an-interrupted-step-5). Keep state, credentials and saved plans out of Git.
+Expect no changes, both objects tracked and container existence confirmed. [Finish step 5 by saving the network plan before step 6](new-environment.md#save-the-missing-network-plan-after-storage-recovery). Keep state, credentials and saved plans out of Git.
 
 ### Storage succeeded but the initial network plan stopped
 

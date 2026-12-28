@@ -1,0 +1,7 @@
+{
+  "management": true,
+  "application": true,
+  "data": true,
+  "remediation-test": true,
+  "aks": false
+}

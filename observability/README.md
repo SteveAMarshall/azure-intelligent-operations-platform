@@ -1,5 +1,7 @@
 # Investigate Azure activity and policy findings
 
+After reviewing activity, [check subnet associations for drift](drift.md) to compare the current configuration with Terraform intent.
+
 After [deployment verification](../runbooks/new-environment.md#7-verify-the-result), use Azure Cloud Shell **Bash** in the active Pluralsight lab. This exercise only reads Azure. It needs Azure CLI, Bash and jq. It does not need Terraform state, a backend connection or a new deployment.
 
 ## 1. Confirm the sandbox

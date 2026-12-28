@@ -79,3 +79,7 @@ terraform plan -var-file="$trial"
 ~~~
 
 Expect a validation failure because the request still declares lab scope. Keep real customer data, credentials and identifiers out of the example. Omit the request entirely to run only the original placement exercise.
+
+## Recorded Mac walkthrough
+
+At commit `b4e362d`, formatting and validation succeeded. The Mac ran all 15 tests successfully, including the production rejection for lab scope. The partner example proposed `sub-transfer-nonprod` under Online, with synthetic data, a USD 250 monthly budget request and five reviewers. The status remained **Pending human review**. The plan generated outputs only. No Azure resources, budget, approvals or role assignments were created.

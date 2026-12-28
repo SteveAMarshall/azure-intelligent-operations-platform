@@ -7,6 +7,10 @@ variables {
 run "network_baseline" {
   command = plan
   assert {
+    condition     = toset(keys(jsondecode(file("${path.module}/settings/associations.json")))) == toset(keys(local.subnets))
+    error_message = "Declare the expected NSG association for every Terraform subnet."
+  }
+  assert {
     condition     = azurerm_virtual_network.lab.name == module.settings.vnet && alltrue([for tier, nsg in azurerm_network_security_group.lab : nsg.name == "nsg-${tier}-${module.settings.suffix}"])
     error_message = "The network and NSGs must follow the selected profile."
   }

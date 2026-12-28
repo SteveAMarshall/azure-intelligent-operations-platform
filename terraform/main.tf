@@ -26,7 +26,7 @@ locals {
   # Separate from the CLI exercise in 10.10.0.0/16.
   network   = module.settings.address_space
   subnets   = module.settings.subnets
-  protected = setsubtract(toset(keys(local.subnets)), ["aks"])
+  protected = toset([for tier, attach in jsondecode(file("${path.module}/settings/associations.json")) : tier if attach])
   allowed = {
     Allow-Mgmt-SSH  = { src = "management", dst = "application", priority = 100, port = "22" }
     Allow-AKS-HTTPS = { src = "aks", dst = "application", priority = 110, port = "443" }

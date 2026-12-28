@@ -89,4 +89,5 @@ jq '.latest_compliance.noncompliant |= (. + . + . + .) | .possibly_truncated=tru
 grep -q '12 noncompliant records' "$tmp/capped"
 grep -q 'Incomplete coverage' "$tmp/capped"
 jq -L . -e -f priority-test.jq "$tmp/report" >/dev/null
+bash test-drift.sh
 echo "Activity report and priority tests passed."

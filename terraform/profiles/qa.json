@@ -1,0 +1,13 @@
+{
+  "application": "transfer",
+  "environment": "qa",
+  "region": "eastus2",
+  "instance_number": "001",
+  "address_space": "10.30.0.0/16",
+  "tags": {
+    "Application": "TransferService",
+    "Owner": "CloudOperations",
+    "CostCenter": "CC-1001",
+    "BusinessUnit": "Engineering"
+  }
+}

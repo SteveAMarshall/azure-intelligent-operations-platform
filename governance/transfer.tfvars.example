@@ -1,0 +1,18 @@
+workload               = "transfer"
+corporate_connectivity = false
+requested_group        = "auto"
+
+request = {
+  stage               = "nonprod"
+  owner               = "TransferOperations"
+  on_call             = "TransferOnCall"
+  business_unit       = "Engineering"
+  cost_center         = "CC-1001"
+  monthly_budget_usd  = 250
+  data_classification = "synthetic"
+  compliance_scope    = ["lab"]
+  destination         = "External test partner"
+  operator_group      = "transfer-nonprod-operators"
+  auditor_group       = "transfer-nonprod-evidence-readers"
+  deployment_identity = "transfer-nonprod-deployer"
+}

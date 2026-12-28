@@ -1,0 +1,12 @@
+{
+  "Environment": "Development",
+  "Application": "IntelligentOps",
+  "Owner": "CloudOperations",
+  "CostCenter": "CC-1001",
+  "BusinessUnit": "Engineering",
+  "ManagedBy": "Terraform",
+  "DataClassification": "Internal",
+  "Criticality": "Low",
+  "ComplianceScope": "Lab",
+  "AutoShutdown": "Enabled"
+}

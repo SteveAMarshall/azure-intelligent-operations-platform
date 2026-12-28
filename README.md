@@ -1,6 +1,53 @@
 # Azure Intelligent Operations Platform
 
-An Azure cloud engineering portfolio focused on infrastructure automation, operational governance, observability, continuous compliance, AIOps, and self-healing infrastructure.
+**[Start here · Build your first Azure network in a browser](runbooks/new-environment.md)**
+
+This project explores how cloud teams can prevent configuration errors, detect drift and verify repairs. The exercises can be run independently. New users can start with Lab 02.
+
+| I want to… | Open |
+| --- | --- |
+| Review environment-specific access and negative tests | [Permission matrix](architecture/identity-and-access.md) · [Terraform exercise](governance/README.md#test-environment-isolation) |
+| Compare two subscription placements without Azure | [Lab 03 · Management groups](governance/README.md) |
+| Review the proposed multi-product Azure architecture | [Enterprise landing zone](architecture/enterprise-landing-zone.md) |
+| Assess a new SaaS environment before provisioning | [Subscription onboarding](runbooks/subscription-onboarding.md) |
+| Set up Pluralsight, open Cloud Shell and deploy from scratch | [Beginner runbook](runbooks/new-environment.md) |
+| Create storage first, migrate local state or connect another Mac | [Shared Terraform state](runbooks/shared-state.md) |
+| Choose names, region, tags and network range, or preserve an existing 002 deployment | [Deployment profiles](runbooks/deployment-profiles.md) |
+| Understand the five subnets and eight security rules | [Network design](architecture/network-design.md) |
+| Look up a tag, naming convention or review requirement | [Operating standards](standards/operations.md) |
+| Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
+| Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
+
+[Release notes for v0.2.0](docs/release-v0.2.0.md) · [Walk through GitHub Actions](runbooks/github-actions.md) · [Automated validation](.github/workflows/validate.yml)
+
+## Lab 02 · Fresh sandbox rebuild
+
+### December 28, 2026 · Fresh install passed
+
+The lab operator completed [steps 1–7](runbooks/new-environment.md) in Azure Cloud Shell (Bash) from a fresh Pluralsight sandbox using the standard 001 profile. The operator confirmed that the documented commands were sufficient, including storage setup, shared backend initialization and network deployment. The final network verification reported **no changes**.
+
+This result covers one live run through verification. The timings below belong to the earlier Mac run.
+
+### December 27, 2026 · Mac deployment and recovery
+
+On December 27, 2026, Terraform created **25 managed objects** in a replacement Pluralsight sandbox from an Intel Mac. Two storage objects use separate bootstrap state. Azure Blob Storage holds the shared state for the 23 network objects. Both storage tests and both network tests passed.
+
+| Recorded command | Elapsed | Observed result |
+| --- | ---: | --- |
+| `bash start-sandbox.sh` | 5m 22.10s | Created the account and private container, initialized AzureRM and stopped at the initial state check |
+| `bash plan.sh` after [the state check fix](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/commit/2545d159ac6e9e9fda8d74f07e4adb424cf385f406dce3c0367d04c860168ff1) | 33.611s | Saved a plan for 23 additions with no changes or deletions |
+| `terraform apply lab.tfplan` | 1m 07s | Created one VNet, five subnets, five NSGs, eight inbound rules and four associations |
+| `bash shared-state.sh verify` | 32.655s | Read the 41,836-byte state blob and found no network changes |
+
+The four commands totaled **7m 35.366s**, including time at the storage approval prompt. This excludes setup, troubleshooting and pauses between commands. The [recovery procedure](runbooks/shared-state.md#recovery) resumed at planning without recreating storage.
+
+Terraform acquired and released the state lock during apply and verification. The final plan checked network configuration. Storage drift, simultaneous writers and application connectivity were outside this check.
+
+In an earlier sandbox, a manual migration to Blob Storage preserved all 23 network objects and a second workstation reported no changes. The original CLI network remained separate.
+
+### Profile compatibility check
+
+At [ccba4e8](https://github.com/SteveAMarshall/azure-intelligent-operations-platform/commit/ccba4e8c526dc9bdb2c945a0610543dfcd546638c0378b235724b9a537eb0172), the Mac passed 11 profile tests, the simulated backend suite, Terraform validation and two network tests. The live network plan refreshed all 23 managed objects using the existing `vnet-aiops-dev-eus-002` and `dev/network/terraform.tfstate`. Terraform reported no changes and released the lock. No apply was needed. This check covered the existing network. The December 28 Cloud Shell run covered the fresh 001 deployment.
 
 ## Lab 01 · Repair a missing network security group association
 
@@ -51,6 +98,6 @@ bash scripts/network-remediation.sh
 
 Repeat once to check that the second run performs no update. An existing association with the expected NSG will yield two no-op runs. Keep the verified association in place until the lab is retired.
 
-## Scope
+## Lab 01 scope
 
 This is a manually triggered exercise. The network must already exist. The included rule creation helper is defined but never invoked. Continuous monitoring, application connectivity tests, policy enforcement, and AI-assisted diagnosis are future work.

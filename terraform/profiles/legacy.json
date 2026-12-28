@@ -1,0 +1,13 @@
+{
+  "application": "aiops",
+  "environment": "dev",
+  "region": "eastus",
+  "instance_number": "002",
+  "address_space": "10.20.0.0/16",
+  "tags": {
+    "Application": "IntelligentOps",
+    "Owner": "CloudOperations",
+    "CostCenter": "CC-1001",
+    "BusinessUnit": "Engineering"
+  }
+}

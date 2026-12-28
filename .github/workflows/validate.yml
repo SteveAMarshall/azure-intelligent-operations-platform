@@ -1,0 +1,63 @@
+name: Validate Azure lab
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, lab/terraform-network]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Check shell syntax and simulated Azure operations
+        run: |
+          set -euo pipefail
+          for file in scripts/*.sh tests/*.sh terraform/*.sh terraform/tests/*.sh; do
+            bash -n "$file"
+          done
+          bash tests/test-remediation.sh
+          bash terraform/tests/shared-state.sh
+      - name: Validate Terraform with no Azure backend or credentials
+        run: |
+          set -euo pipefail
+          terraform fmt -check -recursive
+          for root in governance terraform/settings bootstrap terraform; do
+            echo "Testing $root"
+            terraform -chdir="$root" init -input=false -backend=false -lockfile=readonly
+            terraform -chdir="$root" validate
+            terraform -chdir="$root" test
+          done
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.2.0 - Azure sandbox')
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - name: Publish the reviewed main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/docs/release-v0.2.0.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          test -s notes.md
+          if gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" > /dev/null 2>&1; then
+            echo "Tag already exists. Review it before retrying."
+            exit 1
+          fi
+          gh release create v0.2.0 --target "$GITHUB_SHA" --title "v0.2.0 - Azure sandbox" --notes-file notes.md

@@ -1,0 +1,18 @@
+workload               = "transfer"
+corporate_connectivity = false
+requested_group        = "auto"
+
+request = {
+  stage               = "prod"
+  owner               = "TransferOperations"
+  on_call             = "TransferOnCall"
+  business_unit       = "Engineering"
+  cost_center         = "CC-1001"
+  monthly_budget_usd  = 250
+  data_classification = "restricted"
+  compliance_scope    = ["internal"]
+  destination         = "External delivery partner"
+  operator_group      = "transfer-prod-operators"
+  auditor_group       = "transfer-prod-evidence-readers"
+  deployment_identity = "transfer-prod-deployer"
+}

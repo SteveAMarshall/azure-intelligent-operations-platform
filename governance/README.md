@@ -105,3 +105,9 @@ Local copies using `transfer-evidence-readers` must select the correct stage-spe
 ## Recorded Mac walkthrough
 
 At commit `b4e362d`, formatting and validation succeeded. The Mac ran all 15 tests successfully, including the production rejection for lab scope. The partner example proposed `sub-transfer-nonprod` under Online, with synthetic data, a USD 250 monthly budget request and five reviewers. The status remained **Pending human review**. The plan generated outputs only. No Azure resources, budget, approvals or role assignments were created.
+
+## Production example review
+
+On the Mac at `957c239`, formatting and validation succeeded and all 25 tests passed. The output-only plan proposed `sub-transfer-prod` under Online. The three declared principal names matched the production naming contract. Production added the change owner and restricted data added Privacy, bringing the proposed reviewer list to seven.
+
+**Decision — pending human review.** The example describes restricted files going to an external delivery partner and lists only internal compliance scope. The rules allow that combination. Before approval, reviewers should document the data type, authorized recipient, applicable contractual and regulatory requirements, delivery controls and retention. Confirm the on-call route and budget with their owners. Verify the actual identities, memberships and effective permissions using the [permission matrix](../architecture/identity-and-access.md). No tenant checks, approvals or Azure changes occurred in this exercise.

@@ -81,3 +81,10 @@ run "reject_data_classification" {
   }
   expect_failures = [var.request]
 }
+
+run "review_internal_scope" {
+  command = plan
+  variables {
+    request = merge(var.request, { compliance_scope = ["lab", "internal"] })
+  }
+}

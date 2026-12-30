@@ -20,6 +20,7 @@ This project explores how cloud teams can prevent configuration errors, detect d
 | Look up a tag, naming convention or review requirement | [Operating standards](standards/operations.md) |
 | Understand the Terraform files and automated tests | [Lab 02 guide](terraform/README.md) |
 | Recover after a terminal disconnect or sandbox expiration | [Recovery guide](runbooks/new-environment.md#recovery) |
+| Resume cloud engineering training with Mira or Grok | [Training tracker](training/TRAINING_TRACKER.md) |
 
 [Release notes for v0.2.0](docs/release-v0.2.0.md) · [Walk through GitHub Actions](runbooks/github-actions.md) · [Automated validation](.github/workflows/validate.yml)
 

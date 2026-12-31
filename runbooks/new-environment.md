@@ -16,6 +16,7 @@ You will create an empty network in East US, check what Azure built and learn ho
 | Your situation | Start here |
 | --- | --- |
 | First visit or your previous sandbox expired | [1. Start a sandbox](#1-start-a-sandbox) |
+| Fresh sandbox, and you have completed the walkthrough once | [Fast path](#fast-path-build-the-lab-with-one-command) |
 | Azure portal already open for a fresh sandbox | [2. Open Bash](#2-open-bash) |
 | You already built the Terraform network in this session | Keep the original terminal and directory. [7. Verify the result](#7-verify-the-result) |
 | You already have storage or want to move local state | [Shared state guide](shared-state.md) |
@@ -23,6 +24,49 @@ You will create an empty network in East US, check what Azure built and learn ho
 | You have an employer or personal subscription | Stop. See [Working outside the training sandbox](../standards/operations.md#working-outside-the-training-sandbox). |
 
 **Two clocks matter.** Pluralsight normally deletes the sandbox after four hours. The timer in your account is authoritative. Azure Cloud Shell can lose its temporary files sooner if it restarts or disconnects. Closing the terminal does not delete the network. Keep the same shell open through cleanup. If time is short, finish at the plan review.
+
+## Fast path: build the lab with one command
+
+**Azure Cloud Shell (Bash) · Fresh sandbox only**
+
+Use this after you have completed the walkthrough once and understand each stage. `sandbox-up.sh` runs steps 3–7 for you. It replaces the two manual plan reviews with automatic checks: the storage plan must be exactly 2 creates, and the network plan exactly 23 creates, all in the assigned sandbox group. Otherwise the script stops before applying. It refuses to run if the sandbox already has lab storage, a network or state.
+
+1. Complete [step 1](#1-start-a-sandbox), then open Bash as described in [step 2](#2-open-bash).
+2. Sign in for Blob Storage and confirm the subscription. Keep the device code private.
+
+~~~bash
+az login --use-device-code
+az account show --query '{Subscription:name,State:state}' -o table
+~~~
+
+3. Download the code:
+
+~~~bash
+cd "$HOME" &&
+git clone --branch main --single-branch https://github.com/SteveAMarshall/azure-intelligent-operations-platform.git aiops-terraform-lab &&
+cd aiops-terraform-lab/terraform
+~~~
+
+4. Build and verify the lab. A private copy of the output is saved to `~/sandbox-up.log`.
+
+~~~bash
+time bash sandbox-up.sh 2>&1 | tee ~/sandbox-up.log; echo "exit code: ${PIPESTATUS[0]}"
+~~~
+
+Expect, in order, with no prompts: `Account-specific Blob token available`, `Plan summary: {"create":2}` and `PASS`, `Apply complete! Resources: 2 added`, `Saved the plan to: lab.tfplan`, `Plan summary: {"create":23}` and `PASS`, `Apply complete! Resources: 23 added`, `No changes. Your infrastructure matches the configuration.`, then `DONE: lab built and verified.` and `exit code: 0`. The full run takes about 4–5 minutes.
+
+5. Load the selection into your own terminal before running anything else:
+
+~~~bash
+source ./sandbox.sh
+source ./profile.sh
+~~~
+
+The script's selection exists only inside its own process. Without this step, the checks in [step 7](#7-verify-the-result) fail with an empty group name, and Terraform prompts for `var.resource_group_name`. If you see that prompt, press Ctrl+C. Do not type a value.
+
+If the script prints `STOP`, `FAIL` or a nonzero exit code, nothing after that stage ran. Keep the shell and directory, read the first error, and use [Recovery](#recovery). Do not run the script again on the same sandbox.
+
+Optionally confirm with [step 7](#7-verify-the-result). When finished, clean up with [step 8](#8-clean-up-when-finished).
 
 ## 1. Start a sandbox
 

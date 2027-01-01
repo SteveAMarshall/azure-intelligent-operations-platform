@@ -52,13 +52,12 @@ cd aiops-terraform-lab/terraform
 ~~~bash
 time bash sandbox-up.sh 2>&1 | tee ~/sandbox-up.log; echo "exit code: ${PIPESTATUS[0]}"
 ~~~
-The script now also creates the AKS training cluster (stage 6/6): `aks-aiops-dev-eus-001`, 1 node, Standard_D2s_v3, no zones, Free tier, the only settings the sandbox policy allows. It connects kubectl using `~/.kube/aks-lab.config` and creates the `reliability-lab` namespace. Allow about 10 extra minutes. To build only the network, run `bash sandbox-up.sh --no-aks`. You can add the cluster later with `bash aks-up.sh`.
+The script now also creates the AKS training cluster (stage 6/6): `aks-aiops-dev-eus-001`, 1 node, Standard_D2s_v3, no zones, Free tier, the only settings the sandbox policy allows. It saves the credentials to kubectl's default file `~/.kube/config`, so no export is needed, and creates the `reliability-lab` namespace. Allow about 10 extra minutes. To build only the network, run `bash sandbox-up.sh --no-aks`. You can add the cluster later with `bash aks-up.sh`. If you exported KUBECONFIG earlier in this shell, run `unset KUBECONFIG` first.
 
 When it finishes, point kubectl at the cluster in your own shell:
 
 ~~~bash
 source ./sandbox.sh
-export KUBECONFIG="$HOME/.kube/aks-lab.config"
 kubectl get nodes
 ~~~
 

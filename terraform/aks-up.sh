@@ -11,7 +11,6 @@ source ./sandbox.sh      # selects and exports subscription + group, or exits
 source ./profile.sh      # sets $app and $suffix, e.g. aiops and dev-eus-001
 
 cluster="aks-$app-$suffix"
-kubeconfig="$HOME/.kube/aks-lab.config"
 namespace=reliability-lab
 
 echo "== 1/4 Confirm no cluster exists yet"
@@ -27,14 +26,15 @@ az aks create -g "$group" -n "$cluster" --location eastus \
   --ssh-access disabled --output none
 
 echo "== 3/4 Connect kubectl and wait for the node"
-mkdir -p "$(dirname "$kubeconfig")"
-az aks get-credentials -g "$group" -n "$cluster" --file "$kubeconfig" --overwrite-existing
-export KUBECONFIG="$kubeconfig"
+unset KUBECONFIG
+mkdir -p "$HOME/.kube"
+az aks get-credentials -g "$group" -n "$cluster" --overwrite-existing
+kubectl config use-context "$cluster"
 kubectl wait --for=condition=Ready nodes --all --timeout=300s
 
 echo "== 4/4 Create the lab namespace"
 kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -
 kubectl config set-context --current --namespace="$namespace"
 kubectl get nodes
-echo "DONE: $cluster is ready."
-echo "In your own shell run: export KUBECONFIG=\"$kubeconfig\""
+echo "DONE: $cluster is ready. kubectl uses the default ~/.kube/config, no export needed."
+echo "If your shell still has an old KUBECONFIG set, run: unset KUBECONFIG"

@@ -52,6 +52,15 @@ cd aiops-terraform-lab/terraform
 ~~~bash
 time bash sandbox-up.sh 2>&1 | tee ~/sandbox-up.log; echo "exit code: ${PIPESTATUS[0]}"
 ~~~
+The script now also creates the AKS training cluster (stage 6/6): `aks-aiops-dev-eus-001`, 1 node, Standard_D2s_v3, no zones, Free tier, the only settings the sandbox policy allows. It connects kubectl using `~/.kube/aks-lab.config` and creates the `reliability-lab` namespace. Allow about 10 extra minutes. To build only the network, run `bash sandbox-up.sh --no-aks`. You can add the cluster later with `bash aks-up.sh`.
+
+When it finishes, point kubectl at the cluster in your own shell:
+
+~~~bash
+source ./sandbox.sh
+export KUBECONFIG="$HOME/.kube/aks-lab.config"
+kubectl get nodes
+~~~
 
 Expect, in order, with no prompts: `Account-specific Blob token available`, `Plan summary: {"create":2}` and `PASS`, `Apply complete! Resources: 2 added`, `Saved the plan to: lab.tfplan`, `Plan summary: {"create":23}` and `PASS`, `Apply complete! Resources: 23 added`, `No changes. Your infrastructure matches the configuration.`, then `DONE: lab built and verified.` and `exit code: 0`. The full run takes about 4–5 minutes.
 
@@ -313,6 +322,18 @@ terraform apply cleanup.tfplan
 ~~~
 
 Expect **Destroy complete** or an apply summary showing 23 destroyed. Repeat the resource list command in step 3. It should return no matching rows. The assigned group, storage account and state container remain. They expire with the sandbox. End the Pluralsight sandbox only when finished with everything in it, including any separate CLI exercises.
+
+### Fast cleanup: one command
+
+**Azure Cloud Shell (Bash) · Same session · `~/aiops-terraform-lab/terraform`**
+
+`sandbox-down.sh` deletes every AKS cluster in the sandbox group first, then plans the network deletion and applies it only if the plan removes exactly 23 resources in the sandbox group. It then checks that only the state storage account remains.
+
+~~~bash
+time bash sandbox-down.sh 2>&1 | tee ~/sandbox-down.log; echo "exit code: ${PIPESTATUS[0]}"
+~~~
+
+Expect `DONE: only the state storage account remains.` and exit code 0. If it stops, nothing after the failed stage has run. Read the message, fix the cause, and run it again.
 
 ## Optional Mac Terminal route
 
